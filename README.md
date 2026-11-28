@@ -172,9 +172,9 @@ camply/
 
 ## 6. Demo Accounts & Role-Based Access Control
 
-CAMPLY uses credential-based demo login on `/login` with role-based access control (`ProtectedRoute` and `PermissionGate`) and Dark/Light mode support. Use the exact username/ID and password below. These accounts are available only while Supabase credentials are not configured.
+CAMPLY uses credential-based login on `/login` with role-based access control (`ProtectedRoute` and `PermissionGate`) and Dark/Light mode support. Use the exact email and password below. The same demo accounts work in mock mode and in Supabase after `seed.sql` is applied.
 
-| Role | Username / ID | Password | Dashboard Route |
+| Role | Email / ID | Password | Dashboard Route |
 | :--- | :--- | :--- | :--- |
 | **STUDENT** | `alex.student@student.com` | `student123` | `/dashboard/student` |
 | **ALUMNI** | `sarah.alumni@alumni.com` | `alumni123` | `/dashboard/alumni` |
@@ -191,15 +191,8 @@ When ready to connect to a live Supabase instance:
 
 1. Create a project at [supabase.com](https://supabase.com).
 2. Open the **SQL Editor** in your Supabase dashboard.
-3. Apply all migrations in filename order:
-   - `supabase/migrations/20261113000000_create_camply_schema.sql`
-   - `supabase/migrations/20261127000000_refine_backend_ready_schema.sql`
-   - `supabase/migrations/20261128000000_add_social_tables.sql`
-   - `supabase/migrations/20261128000001_seed_homepage_content.sql`
-   - `supabase/migrations/20261128000002_seed_faculties.sql`
-   - `supabase/migrations/20261128000003_role_email_domains_and_auth_seed.sql`
-   - `supabase/migrations/20261129000000_alumni_email_domain.sql`
-4. (Optional) Run `supabase/seed.sql` to populate sample campus data.
+3. Apply the single schema migration: `supabase/migrations/20261113000000_create_camply_schema.sql`.
+4. Run `supabase/seed.sql` to populate campus data, homepage content, and password-enabled demo accounts.
 5. In your `.env.local` file, enter your credentials:
    ```env
    VITE_SUPABASE_URL=https://your-project.supabase.co
@@ -207,19 +200,9 @@ When ready to connect to a live Supabase instance:
    ```
 6. Add `<your-site-url>/reset-password` to the allowed redirect URLs in Supabase Auth settings.
 
-The refinement migration links `profiles` to Supabase Auth, creates a profile when a new account signs up, adds indexes and ownership-aware RLS policies, and prevents role escalation. The social migration adds `follows`, `messages`, and permission for members to add a company when posting a job. Alumni and lecturer sign-ups stay pending while their requested role awaits administrator verification; admin access cannot be self-requested.
+The migration creates every table, constraint, index, function, trigger, and RLS policy, including `follows` and `messages`. It links `profiles` to Supabase Auth and creates a profile when a new account signs up. Alumni and lecturer sign-ups stay pending while their requested role awaits administrator verification; admin access cannot be self-requested.
 
-For an existing seeded admin profile, create the matching user in Supabase Auth yourself, then link the two records with:
-
-```sql
-update public.profiles
-set auth_user_id = 'paste-the-supabase-auth-user-uuid-here'
-where email = 'admin@admin.com';
-```
-
-No extra schema change is required for that linking step.
-
-Role emails are fixed by the migrations: students use `@student.com`, alumni use `@alumni.com`, lecturers use `@lecture.com`, and admins use `@admin.com`. The seeding migration creates password-enabled Auth users so the demo profiles can sign in without creating accounts manually.
+Role emails are fixed by the migration: students use `@student.com`, alumni use `@alumni.com`, lecturers use `@lecture.com`, and admins use `@admin.com`. `seed.sql` creates password-enabled Auth users and links them to the seeded profiles so the demo accounts can sign in immediately.
 
 | Role | Email | Password |
 | :--- | :--- | :--- |
@@ -228,13 +211,11 @@ Role emails are fixed by the migrations: students use `@student.com`, alumni use
 | Lecturer | `marcus.lecturer@lecture.com` | `lecturer123` |
 | Admin | `admin@admin.com` | `admin123` |
 
-Passwords live in `auth.users`, never in `public.profiles`. The seed migration pauses `profiles_prevent_role_escalation` while it writes canonical seed roles. If an earlier attempt failed midway, re-enable it before rerunning:
+Passwords live in `auth.users`, never in `public.profiles`. `seed.sql` pauses `profiles_prevent_role_escalation` while it writes canonical seed roles and re-enables it before the Auth users are inserted. If an earlier attempt failed midway, re-enable it before rerunning:
 
 ```sql
 ALTER TABLE public.profiles ENABLE TRIGGER profiles_prevent_role_escalation;
 ```
-
-Rerunning the seed migration also restores the original auth trigger function if a previous attempt left it as a no-op.
 
 After connecting a live project, regenerate `src/lib/supabase/database.types.ts` with `supabase gen types typescript` whenever the schema changes.
 
