@@ -179,7 +179,7 @@ INSERT INTO public.job_vacancies (
 )
 VALUES
     (
-        'j1111111-1111-1111-1111-111111111111',
+        'a1111111-1111-1111-1111-111111111111',
         'c1111111-1111-1111-1111-111111111111',
         'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
         'Frontend Software Engineer Intern (Summer 2027)',
@@ -193,7 +193,7 @@ VALUES
         'ACTIVE'
     ),
     (
-        'j2222222-2222-2222-2222-222222222222',
+        'a2222222-2222-2222-2222-222222222222',
         'c2222222-2222-2222-2222-222222222222',
         'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
         'Associate Product Designer (Fresh Graduate)',
@@ -207,7 +207,7 @@ VALUES
         'ACTIVE'
     ),
     (
-        'j3333333-3333-3333-3333-333333333333',
+        'a3333333-3333-3333-3333-333333333333',
         'c3333333-3333-3333-3333-333333333333',
         'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
         'Data Analyst Intern — FinTech Growth',
@@ -221,7 +221,7 @@ VALUES
         'ACTIVE'
     ),
     (
-        'j4444444-4444-4444-4444-444444444444',
+        'a4444444-4444-4444-4444-444444444444',
         'c4444444-4444-4444-4444-444444444444',
         'dddddddd-dddd-dddd-dddd-dddddddddddd',
         'Campus Brand Ambassador & Growth Lead',

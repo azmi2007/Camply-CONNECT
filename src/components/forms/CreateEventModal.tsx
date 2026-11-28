@@ -5,6 +5,7 @@ import { EventCategory } from '../../types';
 import { useEventStore } from '../../store/useEventStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useRequireAuthentication } from '../../features/auth/useRequireAuthentication';
+import { toDateInputValue } from '../../lib/utils';
 import confetti from 'canvas-confetti';
 
 interface CreateEventModalProps {
@@ -21,7 +22,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, onCl
   const [description, setDescription] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
   const [category, setCategory] = useState<EventCategory>('Workshop');
-  const [eventDate, setEventDate] = useState('2026-11-22');
+  const [eventDate, setEventDate] = useState(() => toDateInputValue());
   const [startTime, setStartTime] = useState('14:00');
   const [endTime, setEndTime] = useState('16:30');
   const [location, setLocation] = useState('Engineering Auditorium & Hybrid');

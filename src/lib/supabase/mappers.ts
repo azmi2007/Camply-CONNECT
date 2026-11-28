@@ -1,5 +1,32 @@
-import { Profile, PublicRegistrationRole, UserRole, VerificationStatus } from '../../types';
-import { ProfileInsert, ProfileRow } from './database.types';
+import {
+  Company,
+  ConnectionRequest,
+  ConnectionStatus,
+  EventItem,
+  EventStatus,
+  FacultyInfo,
+  JobStatus,
+  JobVacancy,
+  MentorshipRequest,
+  MentorshipStatus,
+  NotificationItem,
+  Profile,
+  PublicRegistrationRole,
+  UserRole,
+  VerificationStatus,
+  WorkMode
+} from '../../types';
+import {
+  CompanyRow,
+  ConnectionRequestRow,
+  EventRow,
+  FacultyRow,
+  JobRow,
+  MentorshipRow,
+  NotificationRow,
+  ProfileInsert,
+  ProfileRow
+} from './database.types';
 
 const DEFAULT_AVATAR_URL =
   'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=256&auto=format&fit=crop&q=80';
@@ -78,4 +105,153 @@ export const toProfileInsert = (profile: Partial<Profile>, authUserId: string): 
   achievement: profile.achievement || null,
   activity_indicator: profile.activity_indicator || null,
   skills: profile.skills || []
+});
+
+const DEFAULT_EVENT_BANNER =
+  'https://images.unsplash.com/photo-1523580494863-6f3031224c94?w=800&auto=format&fit=crop&q=80';
+const DEFAULT_COMPANY_LOGO =
+  'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=128&auto=format&fit=crop&q=80';
+
+const oneOf = <T extends string>(allowed: readonly T[], value: string, fallback: T): T =>
+  allowed.includes(value as T) ? (value as T) : fallback;
+
+const EVENT_STATUSES: EventStatus[] = ['UPCOMING', 'ONGOING', 'COMPLETED', 'CANCELLED'];
+const JOB_STATUSES: JobStatus[] = ['ACTIVE', 'CLOSED'];
+const MENTORSHIP_STATUSES: MentorshipStatus[] = ['PENDING', 'ACCEPTED', 'REJECTED', 'COMPLETED'];
+const CONNECTION_STATUSES: ConnectionStatus[] = ['PENDING', 'ACCEPTED', 'REJECTED'];
+const WORK_MODES: WorkMode[] = ['Remote', 'Hybrid', 'On-site'];
+const NOTIFICATION_TYPES: NotificationItem['type'][] = [
+  'CONNECTION',
+  'EVENT',
+  'JOB',
+  'MENTORSHIP',
+  'SYSTEM'
+];
+
+export const toCompany = (row: CompanyRow): Company => ({
+  id: row.id,
+  name: row.name,
+  logo_url: row.logo_url || DEFAULT_COMPANY_LOGO,
+  industry: row.industry || '',
+  location: row.location || '',
+  website: row.website || undefined,
+  description: row.description || undefined,
+  verified: row.verified ?? true
+});
+
+export const toEvent = (
+  row: EventRow,
+  organizer?: EventItem['organizer'],
+  flags: { is_registered?: boolean; is_saved?: boolean } = {}
+): EventItem => ({
+  id: row.id,
+  organizer_id: row.organizer_id || '',
+  organizer,
+  title: row.title,
+  description: row.description,
+  agenda: row.agenda || [],
+  banner_url: row.banner_url || DEFAULT_EVENT_BANNER,
+  category: row.category,
+  faculty: row.faculty || undefined,
+  event_date: row.event_date,
+  start_time: row.start_time.slice(0, 5),
+  end_time: row.end_time.slice(0, 5),
+  location: row.location,
+  is_online: row.is_online ?? false,
+  online_link: row.online_link || undefined,
+  registration_deadline: row.registration_deadline || undefined,
+  max_participants: row.max_participants ?? 100,
+  current_participants: row.current_participants ?? 0,
+  status: oneOf(EVENT_STATUSES, row.status, 'UPCOMING'),
+  is_featured: row.is_featured ?? false,
+  tags: row.tags || [],
+  is_registered: flags.is_registered ?? false,
+  is_saved: flags.is_saved ?? false
+});
+
+export const toJob = (
+  row: JobRow,
+  company: Company,
+  poster?: JobVacancy['poster'],
+  flags: { is_saved?: boolean; is_applied?: boolean } = {}
+): JobVacancy => ({
+  id: row.id,
+  company_id: row.company_id || '',
+  company,
+  poster_id: row.poster_id || '',
+  poster,
+  title: row.title,
+  description: row.description,
+  requirements: row.requirements || [],
+  location: row.location,
+  work_mode: row.work_mode ? oneOf(WORK_MODES, row.work_mode, 'On-site') : undefined,
+  faculty: row.faculty || undefined,
+  employment_type: row.employment_type,
+  salary_range: row.salary_range || undefined,
+  deadline: row.deadline || '',
+  application_url: row.application_url || undefined,
+  status: oneOf(JOB_STATUSES, row.status, 'ACTIVE'),
+  created_at: row.created_at || new Date().toISOString(),
+  updated_at: row.updated_at || undefined,
+  is_saved: flags.is_saved ?? false,
+  is_applied: flags.is_applied ?? false
+});
+
+export const toMentorshipRequest = (
+  row: MentorshipRow,
+  student?: MentorshipRequest['student'],
+  mentor?: MentorshipRequest['mentor']
+): MentorshipRequest => ({
+  id: row.id,
+  student_id: row.student_id || '',
+  student,
+  mentor_id: row.mentor_id || '',
+  mentor,
+  topic: row.topic,
+  message: row.message,
+  preferred_schedule: row.preferred_schedule || undefined,
+  status: oneOf(MENTORSHIP_STATUSES, row.status, 'PENDING'),
+  created_at: row.created_at || new Date().toISOString(),
+  updated_at: row.updated_at || undefined
+});
+
+export const toNotification = (row: NotificationRow): NotificationItem => ({
+  id: row.id,
+  user_id: row.user_id || '',
+  title: row.title,
+  message: row.message,
+  type: oneOf(NOTIFICATION_TYPES, row.type, 'SYSTEM'),
+  link: row.link || undefined,
+  is_read: row.is_read ?? false,
+  created_at: row.created_at || new Date().toISOString()
+});
+
+export const toConnectionRequest = (
+  row: ConnectionRequestRow,
+  sender?: ConnectionRequest['sender'],
+  receiver?: ConnectionRequest['receiver']
+): ConnectionRequest => ({
+  id: row.id,
+  sender_id: row.sender_id || '',
+  sender,
+  receiver_id: row.receiver_id || '',
+  receiver,
+  status: oneOf(CONNECTION_STATUSES, row.status, 'PENDING'),
+  note: row.note || undefined,
+  created_at: row.created_at || new Date().toISOString()
+});
+
+/** Counts are computed from live profiles, events, and jobs by the consuming pages. */
+export const toFaculty = (row: FacultyRow, departments: string[] = []): FacultyInfo => ({
+  id: row.id,
+  name: row.name,
+  short_name: row.short_name || row.code || 'FAC',
+  category_key: row.category_key || row.name,
+  description: row.description || '',
+  member_count: 0,
+  alumni_count: 0,
+  career_count: 0,
+  departments,
+  featured_communities: row.featured_communities || [],
+  accent_color: row.accent_color || '#7865F5'
 });

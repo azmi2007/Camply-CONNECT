@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Terminal,
@@ -13,8 +13,8 @@ import {
   Sparkles,
   ChevronRight
 } from 'lucide-react';
-import { COMMUNITY_CATEGORIES } from '../../data/mockData';
 import { cn } from '../../lib/utils';
+import { useCommunityStore } from '../../store/useCommunityStore';
 
 interface CategoryPillsProps {
   selectedCategory: string;
@@ -28,19 +28,33 @@ export const CategoryPills: React.FC<CategoryPillsProps> = ({
   navigateOnSelect = true
 }) => {
   const navigate = useNavigate();
+  const members = useCommunityStore((state) => state.members);
 
-  const getIcon = (iconName: string) => {
-    switch (iconName) {
-      case 'Terminal': return <Terminal className="w-3.5 h-3.5" />;
-      case 'Cpu': return <Cpu className="w-3.5 h-3.5" />;
-      case 'Briefcase': return <Briefcase className="w-3.5 h-3.5" />;
-      case 'Palette': return <Palette className="w-3.5 h-3.5" />;
-      case 'MessageSquare': return <MessageSquare className="w-3.5 h-3.5" />;
-      case 'Stethoscope': return <Stethoscope className="w-3.5 h-3.5" />;
-      case 'Scale': return <Scale className="w-3.5 h-3.5" />;
-      case 'TrendingUp': return <TrendingUp className="w-3.5 h-3.5" />;
-      case 'Globe': return <Globe className="w-3.5 h-3.5" />;
-      default: return <Sparkles className="w-3.5 h-3.5" />;
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>();
+    members.forEach((member) => {
+      if (!member.faculty) return;
+      counts.set(member.faculty, (counts.get(member.faculty) ?? 0) + 1);
+    });
+    return Array.from(counts, ([name, count]) => ({ name, count })).sort(
+      (a, b) => b.count - a.count
+    );
+  }, [members]);
+
+  const getIcon = (name: string) => {
+    switch (name) {
+      case 'Computer Science': return <Terminal className="w-3.5 h-3.5" />;
+      case 'Engineering': return <Cpu className="w-3.5 h-3.5" />;
+      case 'Business & Management':
+      case 'Business & Economics': return <Briefcase className="w-3.5 h-3.5" />;
+      case 'Design & Creative':
+      case 'Art & Design': return <Palette className="w-3.5 h-3.5" />;
+      case 'Communication': return <MessageSquare className="w-3.5 h-3.5" />;
+      case 'Medicine & Health': return <Stethoscope className="w-3.5 h-3.5" />;
+      case 'Law': return <Scale className="w-3.5 h-3.5" />;
+      case 'Economics': return <TrendingUp className="w-3.5 h-3.5" />;
+      case 'Social Sciences': return <Globe className="w-3.5 h-3.5" />;
+      default: return <Globe className="w-3.5 h-3.5" />;
     }
   };
 
@@ -94,7 +108,7 @@ export const CategoryPills: React.FC<CategoryPillsProps> = ({
           <span>All Disciplines</span>
         </button>
 
-        {COMMUNITY_CATEGORIES.map((cat) => {
+        {categories.map((cat) => {
           const isSelected = selectedCategory === cat.name;
           return (
             <button
@@ -108,7 +122,7 @@ export const CategoryPills: React.FC<CategoryPillsProps> = ({
               )}
             >
               <span className={isSelected ? 'text-[#7865F5]' : 'text-neutral-500'}>
-                {getIcon(cat.icon)}
+                {getIcon(cat.name)}
               </span>
               <span>{cat.name}</span>
               <span
@@ -117,7 +131,7 @@ export const CategoryPills: React.FC<CategoryPillsProps> = ({
                   isSelected ? 'bg-white/20 text-white' : 'bg-[#F8F8F8] text-[#929292]'
                 )}
               >
-                {cat.count}
+                {cat.count} member{cat.count === 1 ? '' : 's'}
               </span>
             </button>
           );

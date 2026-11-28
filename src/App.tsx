@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
 import { ProtectedRoute } from './features/permissions/ProtectedRoute';
+import { DataBootstrap } from './features/data/DataBootstrap';
 
 const HomePage = lazy(() => import('./pages/Home/HomePage').then(({ HomePage }) => ({ default: HomePage })));
 const CommunityPage = lazy(() => import('./pages/Community/CommunityPage').then(({ CommunityPage }) => ({ default: CommunityPage })));
@@ -32,6 +33,7 @@ const RouteLoader = () => <div className="min-h-[45vh]" aria-label="Loading page
 export function App() {
   return (
     <BrowserRouter>
+      <DataBootstrap />
       <Suspense fallback={<RouteLoader />}>
         <Routes>
         <Route element={<AppLayout />}>

@@ -191,9 +191,12 @@ When ready to connect to a live Supabase instance:
 
 1. Create a project at [supabase.com](https://supabase.com).
 2. Open the **SQL Editor** in your Supabase dashboard.
-3. Apply both migrations in filename order:
+3. Apply all migrations in filename order:
    - `supabase/migrations/20261113000000_create_camply_schema.sql`
    - `supabase/migrations/20261127000000_refine_backend_ready_schema.sql`
+   - `supabase/migrations/20261128000000_add_social_tables.sql`
+   - `supabase/migrations/20261128000001_seed_homepage_content.sql`
+   - `supabase/migrations/20261128000002_seed_faculties.sql`
 4. (Optional) Run `supabase/seed.sql` to populate sample campus data.
 5. In your `.env.local` file, enter your credentials:
    ```env
@@ -201,7 +204,7 @@ When ready to connect to a live Supabase instance:
    VITE_SUPABASE_ANON_KEY=your-anon-key-here
    ```
 
-The refinement migration links `profiles` to Supabase Auth, creates a profile when a new account signs up, adds indexes and ownership-aware RLS policies, and prevents role escalation. Alumni and lecturer sign-ups start as students while their requested role awaits administrator verification; admin access cannot be self-requested.
+The refinement migration links `profiles` to Supabase Auth, creates a profile when a new account signs up, adds indexes and ownership-aware RLS policies, and prevents role escalation. The social migration adds `follows`, `messages`, and permission for members to add a company when posting a job. Alumni and lecturer sign-ups start as students while their requested role awaits administrator verification; admin access cannot be self-requested.
 
 After connecting a live project, regenerate `src/lib/supabase/database.types.ts` with `supabase gen types typescript` whenever the schema changes.
 
@@ -226,13 +229,13 @@ After connecting a live project, regenerate `src/lib/supabase/database.types.ts`
 
 | Store | Owns | Persistence / initial data |
 | :--- | :--- | :--- |
-| `useAuthStore` | Session profile, active role, sign-in, registration, profile edits | Session profile is stored locally for the prototype; live sign-out also closes the Supabase session. |
-| `useEventStore` | Events, search/category/date filters, registration and save actions | Event mutations use local storage and begin from `createMockEvents()`. |
-| `useCareerStore` | Job listings, filters, saved jobs, applications, job publishing | Job mutations use local storage and begin from `createMockJobs()`. |
-| `useCommunityStore` | Member filters, connections, follows, messages, notifications | Starts from cloned member and notification fixtures. |
-| `useMentorshipStore` | Mentorship requests and mentor decisions | Starts from `createMockMentorshipRequests()`. |
+| `useAuthStore` | Session profile, active role, sign-in, registration, profile edits | Session is restored from Supabase Auth on startup and resolved through `profiles.auth_user_id`; profile edits write to the database. |
+| `useEventStore` | Events, search/category/date filters, registration and save actions | Reads `events`, `event_registrations`, and `saved_events`; falls back to `createMockEvents()`. |
+| `useCareerStore` | Job listings, filters, saved jobs, applications, job publishing | Reads `job_vacancies`, `companies`, `saved_jobs`, and `job_applications`; falls back to `createMockJobs()`. |
+| `useCommunityStore` | Member filters, faculties, connections, follows, messages, notifications | Reads `profiles`, `faculties`, `departments`, `connections`, `connection_requests`, `follows`, `messages`, and `notifications`; falls back to cloned fixtures. |
+| `useMentorshipStore` | Mentorship requests and mentor decisions | Reads and writes `mentorship_requests`; falls back to `createMockMentorshipRequests()`. |
 
-`mockData.ts` is the read-only source fixture. `mockState.ts` clones fixture arrays before they enter a store, preventing interactions such as registration, saving, or filtering from leaking into another feature's initial data. UI-only flags such as `is_saved`, `is_registered`, and `is_applied` remain in the frontend model until their corresponding backend tables are wired in.
+`src/features/data/DataBootstrap.tsx` loads all domain stores on startup and whenever the signed-in profile changes. `src/lib/supabase/api/` holds the queries behind each store; `src/lib/supabase/mappers.ts` converts nullable rows into UI models. When Supabase credentials are absent, the same stores keep their localStorage/cloned-fixture behavior so the prototype still works offline. UI flags such as `is_saved`, `is_registered`, and `is_applied` are derived from the corresponding Supabase tables when live.
 
 ---
 
@@ -242,6 +245,8 @@ The app remains usable without Supabase credentials. When `VITE_SUPABASE_URL` an
 
 - Sign-in uses Supabase email/password authentication and resolves the application profile through `profiles.auth_user_id`.
 - Sign-up sends profile metadata to Supabase Auth. The database trigger creates the linked profile, and email confirmation is handled before the application treats the session as authenticated.
+- On page load, the active session is restored with `getSession()` and the profile is re-read from the database instead of trusting the cached local copy.
+- Events, jobs, members, connections, follows, messages, notifications, and mentorship requests are fetched from Supabase. Every mutation writes to the database before updating local state; the mock path is used only when Supabase is not configured.
 - Student registrations are created as verified students. Alumni and lecturer selections are recorded as requested roles and remain student accounts until an administrator verifies them.
 - The migration enables RLS for application tables. Policies are ownership-aware for profiles, events, jobs, registrations, applications, saved items, connections, mentorship, notifications, and reports.
 - `src/lib/supabase/mappers.ts` is the boundary between nullable database rows and stable UI models. Extend this layer rather than casting database rows directly in page components.

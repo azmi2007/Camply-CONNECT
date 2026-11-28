@@ -58,6 +58,21 @@ export const HomePage: React.FC = () => {
     return jobs.slice(0, 3);
   }, [jobs]);
 
+  const heroAlumni = useMemo(
+    () =>
+      members.find((m) => m.role === 'ALUMNI' && m.is_mentor_available) ??
+      members.find((m) => m.role === 'ALUMNI'),
+    [members]
+  );
+  const heroEvent = useMemo(
+    () =>
+      events
+        .filter((e) => e.status === 'UPCOMING')
+        .sort((a, b) => a.event_date.localeCompare(b.event_date))[0],
+    [events]
+  );
+  const heroJob = jobs[0];
+
   const scrollCarousel = (direction: 'prev' | 'next') => {
     if (!carouselRef.current) return;
     const offset = direction === 'next' ? 360 : -360;
@@ -67,7 +82,12 @@ export const HomePage: React.FC = () => {
   return (
     <div className="flex flex-col min-h-screen bg-[#FFFFFF]">
       {/* 1. Hero Section */}
-      <HeroSection onOpenCreateEvent={() => setIsCreateEventOpen(true)} />
+      <HeroSection
+        alumni={heroAlumni}
+        event={heroEvent}
+        job={heroJob}
+        members={members}
+      />
 
       {/* 2. Platform Statistics (Viewport-Triggered Counters) */}
       <StatsSection />

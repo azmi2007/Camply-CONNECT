@@ -18,7 +18,12 @@ import {
   Users,
   Check
 } from 'lucide-react';
-import { formatDate } from '../../lib/utils';
+import {
+  formatDate,
+  formatMonthLabel,
+  monthKey,
+  dateInputWeekBounds
+} from '../../lib/utils';
 import { useRequireAuthentication } from '../../features/auth/useRequireAuthentication';
 
 type EventTab = 'all' | 'upcoming' | 'featured' | 'past';
@@ -48,6 +53,18 @@ export const EventsPage: React.FC = () => {
     'Competition'
   ];
 
+  const dateWindows = useMemo(() => {
+    const today = new Date();
+    const week = dateInputWeekBounds(today);
+    const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+    return {
+      week,
+      thisMonth: monthKey(today),
+      nextMonth: monthKey(nextMonth),
+      nextMonthLabel: formatMonthLabel(nextMonth)
+    };
+  }, []);
+
   const filteredEvents = useMemo(() => {
     return events.filter((e) => {
       const q = search.trim().toLowerCase();
@@ -72,14 +89,14 @@ export const EventsPage: React.FC = () => {
         dateWindow === 'all'
           ? true
           : dateWindow === 'this-week'
-          ? e.event_date >= '2026-11-23' && e.event_date <= '2026-11-30'
+          ? e.event_date >= dateWindows.week.start && e.event_date <= dateWindows.week.end
           : dateWindow === 'this-month'
-          ? e.event_date.startsWith('2026-11')
-          : e.event_date.startsWith('2026-12');
+          ? e.event_date.startsWith(dateWindows.thisMonth)
+          : e.event_date.startsWith(dateWindows.nextMonth);
 
       return matchesSearch && matchesCategory && matchesTab && matchesDate;
     });
-  }, [events, search, selectedCategory, activeTab, dateWindow]);
+  }, [events, search, selectedCategory, activeTab, dateWindow, dateWindows]);
 
   return (
     <div className="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -151,8 +168,8 @@ export const EventsPage: React.FC = () => {
           >
             <option value="all">Any Date</option>
             <option value="this-week">This Week</option>
-            <option value="this-month">November 2026</option>
-            <option value="next-month">December 2026</option>
+            <option value="this-month">{formatMonthLabel()}</option>
+            <option value="next-month">{dateWindows.nextMonthLabel}</option>
           </select>
 
           <div className="flex items-center bg-white border border-[#EAEAEA] rounded-full p-1">
