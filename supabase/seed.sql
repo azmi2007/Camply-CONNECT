@@ -10,19 +10,24 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- 2. Insert Profiles (Key Demo Roles)
+-- Seed updates need to set canonical roles and verification states without a
+-- signed-in admin JWT, so the escalation guard is paused for this statement.
+ALTER TABLE public.profiles DISABLE TRIGGER profiles_prevent_role_escalation;
+
 INSERT INTO public.profiles (
     id, full_name, email, role, avatar_url, bio, headline,
     university, faculty, major,
     student_id, enrollment_year, expected_graduation_year,
     graduation_year, current_company, current_position,
-    department, lecturer_id, is_mentor_available, mentor_expertise, skills
+    department, lecturer_id, is_mentor_available, mentor_expertise, skills,
+    verification_status
 )
 VALUES
     -- Student Demo Account
     (
         'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
         'Alex Rivera',
-        'alex.student@camply.edu',
+        'alex.student@student.com',
         'STUDENT',
         'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=256&auto=format&fit=crop&q=80',
         'Senior CS student passionate about distributed systems and interactive web applications. Lead organizer of Campus Hackathon.',
@@ -30,13 +35,14 @@ VALUES
         'Universitas Indonesia', 'Computer Science', 'Informatics Engineering',
         'CS-2023-8891', 2023, 2027,
         NULL, NULL, NULL,
-        NULL, NULL, FALSE, '{}', ARRAY['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Tailwind CSS']
+        NULL, NULL, FALSE, '{}', ARRAY['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Tailwind CSS'],
+        'VERIFIED'::public.profile_verification_status
     ),
     -- Alumni Demo Account (Active Mentor)
     (
         'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
         'Sarah Jenkins',
-        'sarah.alumni@camply.edu',
+        'sarah.alumni@alumni.com',
         'ALUMNI',
         'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=256&auto=format&fit=crop&q=80',
         'Class of 2021. Senior Product Designer helping early-career students transition into product strategy and design systems.',
@@ -44,13 +50,14 @@ VALUES
         'Universitas Indonesia', 'Art & Design', 'Visual Communication Design',
         NULL, NULL, NULL,
         2021, 'Stripe', 'Senior Product Designer',
-        NULL, NULL, TRUE, ARRAY['Portfolio Review', 'Design Systems', 'Interview Prep', 'Career Transition'], ARRAY['Figma', 'Design Systems', 'User Research', 'Prototyping']
+        NULL, NULL, TRUE, ARRAY['Portfolio Review', 'Design Systems', 'Interview Prep', 'Career Transition'], ARRAY['Figma', 'Design Systems', 'User Research', 'Prototyping'],
+        'VERIFIED'::public.profile_verification_status
     ),
     -- Lecturer Demo Account
     (
         'cccccccc-cccc-cccc-cccc-cccccccccccc',
         'Dr. Marcus Vance',
-        'marcus.lecturer@camply.edu',
+        'marcus.lecturer@lecture.com',
         'LECTURER',
         'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=256&auto=format&fit=crop&q=80',
         'Associate Professor in Computer Systems & Cloud Architectures. Faculty advisor for Student Innovation Lab.',
@@ -58,13 +65,14 @@ VALUES
         'Universitas Indonesia', 'Computer Science', 'Computer Engineering',
         NULL, NULL, NULL,
         NULL, NULL, NULL,
-        'Computer Systems & Architecture', 'LEC-40918', TRUE, ARRAY['Academic Research', 'Master/PhD Guidance', 'Cloud Architecture'], ARRAY['Distributed Systems', 'Cloud Computing', 'Research Methodology']
+        'Computer Systems & Architecture', 'LEC-40918', TRUE, ARRAY['Academic Research', 'Master/PhD Guidance', 'Cloud Architecture'], ARRAY['Distributed Systems', 'Cloud Computing', 'Research Methodology'],
+        'VERIFIED'::public.profile_verification_status
     ),
     -- Admin Demo Account
     (
         'dddddddd-dddd-dddd-dddd-dddddddddddd',
         'Elena Rostova',
-        'admin@camply.edu',
+        'admin@admin.com',
         'ADMIN',
         'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=256&auto=format&fit=crop&q=80',
         'Platform Administrator & Director of University Corporate Partnerships.',
@@ -72,13 +80,14 @@ VALUES
         'Universitas Indonesia', 'Administration', 'Campus Relations',
         NULL, NULL, NULL,
         NULL, NULL, NULL,
-        'University Relations', 'ADM-001', FALSE, '{}', ARRAY['Community Management', 'Partnership', 'Governance']
+        'University Relations', 'ADM-001', FALSE, '{}', ARRAY['Community Management', 'Partnership', 'Governance'],
+        'VERIFIED'::public.profile_verification_status
     ),
     -- Additional Alumni
     (
         'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
         'David Chen',
-        'david.chen@alum.camply.edu',
+        'david.chen@alumni.com',
         'ALUMNI',
         'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256&auto=format&fit=crop&q=80',
         'Tech Lead at Google Cloud. Former hackathon winner, happy to review resumes and share software engineering insights.',
@@ -86,13 +95,14 @@ VALUES
         'Institut Teknologi Bandung', 'Engineering', 'Electrical & Informatics',
         NULL, NULL, NULL,
         2019, 'Google', 'Staff Software Engineer',
-        NULL, NULL, TRUE, ARRAY['System Design', 'FAANG Interview Prep', 'Go/Rust', 'Cloud Infrastructure'], ARRAY['Go', 'Kubernetes', 'GCP', 'Distributed Systems']
+        NULL, NULL, TRUE, ARRAY['System Design', 'FAANG Interview Prep', 'Go/Rust', 'Cloud Infrastructure'], ARRAY['Go', 'Kubernetes', 'GCP', 'Distributed Systems'],
+        'VERIFIED'::public.profile_verification_status
     ),
     -- Additional Student
     (
         'ffffffff-ffff-ffff-ffff-ffffffffffff',
         'Maya Putri',
-        'maya.putri@student.camply.edu',
+        'maya.putri@student.com',
         'STUDENT',
         'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=256&auto=format&fit=crop&q=80',
         'Junior studying Business Economics. Looking for investment banking and management consulting internships.',
@@ -100,9 +110,35 @@ VALUES
         'Universitas Indonesia', 'Business & Economics', 'Finance',
         'BE-2024-1102', 2024, 2028,
         NULL, NULL, NULL,
-        NULL, NULL, FALSE, '{}', ARRAY['Financial Modeling', 'Data Analysis', 'Market Research', 'Valuation']
+        NULL, NULL, FALSE, '{}', ARRAY['Financial Modeling', 'Data Analysis', 'Market Research', 'Valuation'],
+        'VERIFIED'::public.profile_verification_status
     )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE
+SET
+    full_name = EXCLUDED.full_name,
+    email = EXCLUDED.email,
+    role = EXCLUDED.role,
+    avatar_url = EXCLUDED.avatar_url,
+    bio = EXCLUDED.bio,
+    headline = EXCLUDED.headline,
+    university = EXCLUDED.university,
+    faculty = EXCLUDED.faculty,
+    major = EXCLUDED.major,
+    student_id = EXCLUDED.student_id,
+    enrollment_year = EXCLUDED.enrollment_year,
+    expected_graduation_year = EXCLUDED.expected_graduation_year,
+    graduation_year = EXCLUDED.graduation_year,
+    current_company = EXCLUDED.current_company,
+    current_position = EXCLUDED.current_position,
+    department = EXCLUDED.department,
+    lecturer_id = EXCLUDED.lecturer_id,
+    is_mentor_available = EXCLUDED.is_mentor_available,
+    mentor_expertise = EXCLUDED.mentor_expertise,
+    skills = EXCLUDED.skills,
+    verification_status = EXCLUDED.verification_status,
+    updated_at = NOW();
+
+ALTER TABLE public.profiles ENABLE TRIGGER profiles_prevent_role_escalation;
 
 -- 3. Insert Companies
 INSERT INTO public.companies (id, name, logo_url, industry, location, website, description)

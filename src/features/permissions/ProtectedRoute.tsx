@@ -18,7 +18,15 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children
 }) => {
   const location = useLocation();
-  const { user, isAuthenticated } = useAuthStore();
+  const { user, isAuthenticated, isInitializing } = useAuthStore();
+
+  if (isInitializing) {
+    return (
+      <div role="status" className="flex min-h-[45vh] items-center justify-center text-sm text-neutral-500">
+        Checking your session...
+      </div>
+    );
+  }
 
   if (!isAuthenticated || !user) {
     return <Navigate to={redirectTo} state={{ from: location.pathname }} replace />;

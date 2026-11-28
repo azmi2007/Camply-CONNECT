@@ -182,6 +182,7 @@ SET search_path = public
 AS $$
 BEGIN
   INSERT INTO public.profiles (
+    id,
     auth_user_id,
     full_name,
     email,
@@ -201,6 +202,7 @@ BEGIN
     lecturer_id
   )
   VALUES (
+    NEW.id,
     NEW.id,
     COALESCE(NEW.raw_user_meta_data ->> 'full_name', split_part(NEW.email, '@', 1)),
     NEW.email,

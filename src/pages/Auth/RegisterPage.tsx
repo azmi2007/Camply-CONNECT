@@ -313,7 +313,7 @@ export const RegisterPage: React.FC = () => {
                   Personal Information
                 </h2>
                 <p className="text-xs sm:text-sm text-neutral-500 mt-1">
-                  Enter your official name and university email address.
+                  Enter your official name and role email address.
                 </p>
               </div>
 
@@ -333,16 +333,29 @@ export const RegisterPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                  University / Professional Email *
+                  Role Email *
                 </label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="jordan@camply.edu"
+                  placeholder={
+                    role === 'LECTURER'
+                      ? 'jordan@lecture.com'
+                      : role === 'ALUMNI'
+                        ? 'jordan@alumni.com'
+                        : 'jordan@student.com'
+                  }
                   className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
                 />
+                <p className="mt-1.5 text-[11px] text-neutral-500">
+                  {role === 'LECTURER'
+                    ? 'Lecturer accounts use @lecture.com.'
+                    : role === 'ALUMNI'
+                      ? 'Alumni accounts use @alumni.com.'
+                      : 'Student accounts use @student.com.'}
+                </p>
               </div>
 
               <div>

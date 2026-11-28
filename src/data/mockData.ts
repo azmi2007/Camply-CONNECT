@@ -4,7 +4,7 @@ export const DEMO_USERS: Record<string, Profile> = {
   student: {
     id: 'user-student-01',
     full_name: 'Alex Rivera',
-    email: 'alex.student@camply.edu',
+    email: 'alex.student@student.com',
     role: 'STUDENT',
     avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=256&auto=format&fit=crop&q=80',
     cover_url: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=1200&auto=format&fit=crop&q=80',
@@ -61,7 +61,7 @@ export const DEMO_USERS: Record<string, Profile> = {
   alumni: {
     id: 'user-alumni-01',
     full_name: 'Sarah Jenkins',
-    email: 'sarah.alumni@camply.edu',
+    email: 'sarah.alumni@alumni.com',
     role: 'ALUMNI',
     avatar_url: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=256&auto=format&fit=crop&q=80',
     cover_url: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200&auto=format&fit=crop&q=80',
@@ -119,7 +119,7 @@ export const DEMO_USERS: Record<string, Profile> = {
   lecturer: {
     id: 'user-lecturer-01',
     full_name: 'Dr. Marcus Vance',
-    email: 'marcus.lecturer@camply.edu',
+    email: 'marcus.lecturer@lecture.com',
     role: 'LECTURER',
     avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=256&auto=format&fit=crop&q=80',
     cover_url: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=1200&auto=format&fit=crop&q=80',
@@ -167,7 +167,7 @@ export const DEMO_USERS: Record<string, Profile> = {
   admin: {
     id: 'user-admin-01',
     full_name: 'Elena Rostova',
-    email: 'admin@camply.edu',
+    email: 'admin@admin.com',
     role: 'ADMIN',
     avatar_url: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=256&auto=format&fit=crop&q=80',
     cover_url: 'https://images.unsplash.com/photo-1562774053-701939374585?w=1200&auto=format&fit=crop&q=80',
@@ -193,7 +193,7 @@ export const INITIAL_MEMBERS: Profile[] = [
   {
     id: 'user-alumni-02',
     full_name: 'David Chen',
-    email: 'david.chen@alum.camply.edu',
+    email: 'david.chen@alumni.com',
     role: 'ALUMNI',
     avatar_url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256&auto=format&fit=crop&q=80',
     cover_url: 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=1200&auto=format&fit=crop&q=80',
@@ -249,7 +249,7 @@ export const INITIAL_MEMBERS: Profile[] = [
   {
     id: 'user-student-02',
     full_name: 'Maya Putri',
-    email: 'maya.putri@student.camply.edu',
+    email: 'maya.putri@student.com',
     role: 'STUDENT',
     avatar_url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=256&auto=format&fit=crop&q=80',
     cover_url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&auto=format&fit=crop&q=80',
@@ -276,7 +276,7 @@ export const INITIAL_MEMBERS: Profile[] = [
   {
     id: 'user-alumni-03',
     full_name: 'Clarissa Wong',
-    email: 'clarissa.w@alum.camply.edu',
+    email: 'clarissa.w@alumni.com',
     role: 'ALUMNI',
     avatar_url: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=256&auto=format&fit=crop&q=80',
     cover_url: 'https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=1200&auto=format&fit=crop&q=80',
@@ -320,7 +320,7 @@ export const INITIAL_MEMBERS: Profile[] = [
   {
     id: 'user-lecturer-02',
     full_name: 'Prof. Anindya Wardhana',
-    email: 'anindya.w@camply.edu',
+    email: 'anindya.w@lecture.com',
     role: 'LECTURER',
     avatar_url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=256&auto=format&fit=crop&q=80',
     cover_url: 'https://images.unsplash.com/photo-1532187863486-abf9dbad1b69?w=1200&auto=format&fit=crop&q=80',
@@ -348,7 +348,7 @@ export const INITIAL_MEMBERS: Profile[] = [
   {
     id: 'user-alumni-04',
     full_name: 'Rafi Pratama',
-    email: 'rafi.pratama@alum.camply.edu',
+    email: 'rafi.pratama@alumni.com',
     role: 'ALUMNI',
     avatar_url: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=256&auto=format&fit=crop&q=80',
     cover_url: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200&auto=format&fit=crop&q=80',
@@ -392,7 +392,7 @@ export const INITIAL_MEMBERS: Profile[] = [
   {
     id: 'user-alumni-05',
     full_name: 'Nadia Kusuma',
-    email: 'nadia.kusuma@alum.camply.edu',
+    email: 'nadia.kusuma@alumni.com',
     role: 'ALUMNI',
     avatar_url: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=256&auto=format&fit=crop&q=80',
     cover_url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=1200&auto=format&fit=crop&q=80',
@@ -417,7 +417,7 @@ export const INITIAL_MEMBERS: Profile[] = [
   {
     id: 'user-student-03',
     full_name: 'Dimas Aditya',
-    email: 'dimas.aditya@student.camply.edu',
+    email: 'dimas.aditya@student.com',
     role: 'STUDENT',
     avatar_url: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=256&auto=format&fit=crop&q=80',
     headline: 'Sociology & Urban Policy Senior | Campus Civic Lab Lead',

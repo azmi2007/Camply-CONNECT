@@ -17,6 +17,7 @@ const MentorshipPage = lazy(() => import('./pages/Mentorship/MentorshipPage').th
 const LoginPage = lazy(() => import('./pages/Auth/LoginPage').then(({ LoginPage }) => ({ default: LoginPage })));
 const RegisterPage = lazy(() => import('./pages/Auth/RegisterPage').then(({ RegisterPage }) => ({ default: RegisterPage })));
 const ForgotPasswordPage = lazy(() => import('./pages/Auth/ForgotPasswordPage').then(({ ForgotPasswordPage }) => ({ default: ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('./pages/Auth/ResetPasswordPage').then(({ ResetPasswordPage }) => ({ default: ResetPasswordPage })));
 const UnauthorizedPage = lazy(() => import('./pages/Auth/UnauthorizedPage').then(({ UnauthorizedPage }) => ({ default: UnauthorizedPage })));
 const StudentDashboard = lazy(() => import('./pages/Dashboard/StudentDashboard').then(({ StudentDashboard }) => ({ default: StudentDashboard })));
 const AlumniDashboard = lazy(() => import('./pages/Dashboard/AlumniDashboard').then(({ AlumniDashboard }) => ({ default: AlumniDashboard })));
@@ -54,6 +55,7 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           {/* Kept as a compatibility URL; all roles use the same sign-in form. */}
           <Route path="/admin-login" element={<Navigate to="/login" replace />} />
           <Route path="/unauthorized" element={<UnauthorizedPage />} />

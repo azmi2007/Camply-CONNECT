@@ -176,10 +176,10 @@ CAMPLY uses credential-based demo login on `/login` with role-based access contr
 
 | Role | Username / ID | Password | Dashboard Route |
 | :--- | :--- | :--- | :--- |
-| **STUDENT** | `23100001` | `mahasiswa123` | `/dashboard/student` |
-| **ALUMNI** | `ALM-2021-001` | `alumni123` | `/dashboard/alumni` |
-| **LECTURER** | `DSN-001` | `dosen123` | `/dashboard/lecturer` |
-| **ADMIN** | `ADM-001` | `admin123` | `/admin` |
+| **STUDENT** | `alex.student@student.com` | `student123` | `/dashboard/student` |
+| **ALUMNI** | `sarah.alumni@alumni.com` | `alumni123` | `/dashboard/alumni` |
+| **LECTURER** | `marcus.lecturer@lecture.com` | `lecturer123` | `/dashboard/lecturer` |
+| **ADMIN** | `admin@admin.com` | `admin123` | `/admin` |
 
 > **Pro Tip:** On `/login`, expand **Use a demo account** to auto-fill the Student, Alumni, or Lecturer account. Enter the Admin credentials manually; the Admin option is deliberately hidden from the public quick-fill menu.
 
@@ -197,14 +197,44 @@ When ready to connect to a live Supabase instance:
    - `supabase/migrations/20261128000000_add_social_tables.sql`
    - `supabase/migrations/20261128000001_seed_homepage_content.sql`
    - `supabase/migrations/20261128000002_seed_faculties.sql`
+   - `supabase/migrations/20261128000003_role_email_domains_and_auth_seed.sql`
+   - `supabase/migrations/20261129000000_alumni_email_domain.sql`
 4. (Optional) Run `supabase/seed.sql` to populate sample campus data.
 5. In your `.env.local` file, enter your credentials:
    ```env
    VITE_SUPABASE_URL=https://your-project.supabase.co
    VITE_SUPABASE_ANON_KEY=your-anon-key-here
    ```
+6. Add `<your-site-url>/reset-password` to the allowed redirect URLs in Supabase Auth settings.
 
-The refinement migration links `profiles` to Supabase Auth, creates a profile when a new account signs up, adds indexes and ownership-aware RLS policies, and prevents role escalation. The social migration adds `follows`, `messages`, and permission for members to add a company when posting a job. Alumni and lecturer sign-ups start as students while their requested role awaits administrator verification; admin access cannot be self-requested.
+The refinement migration links `profiles` to Supabase Auth, creates a profile when a new account signs up, adds indexes and ownership-aware RLS policies, and prevents role escalation. The social migration adds `follows`, `messages`, and permission for members to add a company when posting a job. Alumni and lecturer sign-ups stay pending while their requested role awaits administrator verification; admin access cannot be self-requested.
+
+For an existing seeded admin profile, create the matching user in Supabase Auth yourself, then link the two records with:
+
+```sql
+update public.profiles
+set auth_user_id = 'paste-the-supabase-auth-user-uuid-here'
+where email = 'admin@admin.com';
+```
+
+No extra schema change is required for that linking step.
+
+Role emails are fixed by the migrations: students use `@student.com`, alumni use `@alumni.com`, lecturers use `@lecture.com`, and admins use `@admin.com`. The seeding migration creates password-enabled Auth users so the demo profiles can sign in without creating accounts manually.
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| Student | `alex.student@student.com` | `student123` |
+| Alumni | `sarah.alumni@alumni.com` | `alumni123` |
+| Lecturer | `marcus.lecturer@lecture.com` | `lecturer123` |
+| Admin | `admin@admin.com` | `admin123` |
+
+Passwords live in `auth.users`, never in `public.profiles`. The seed migration pauses `profiles_prevent_role_escalation` while it writes canonical seed roles. If an earlier attempt failed midway, re-enable it before rerunning:
+
+```sql
+ALTER TABLE public.profiles ENABLE TRIGGER profiles_prevent_role_escalation;
+```
+
+Rerunning the seed migration also restores the original auth trigger function if a previous attempt left it as a no-op.
 
 After connecting a live project, regenerate `src/lib/supabase/database.types.ts` with `supabase gen types typescript` whenever the schema changes.
 
@@ -215,13 +245,13 @@ After connecting a live project, regenerate `src/lib/supabase/database.types.ts`
 | Route group | Paths | Access |
 | :--- | :--- | :--- |
 | Public ecosystem | `/`, `/community`, `/faculties`, `/events`, `/events/:id`, `/calendar`, `/careers`, `/alumni`, `/alumni/:id`, `/profile/:id`, `/mentorship` | Public; actions still follow the active user role. |
-| Authentication | `/login`, `/register`, `/forgot-password`, `/admin-login`, `/unauthorized` | Public. `/admin-login` redirects to the unified login page. |
+| Authentication | `/login`, `/register`, `/forgot-password`, `/reset-password`, `/admin-login`, `/unauthorized` | Public. `/admin-login` redirects to the unified login page. |
 | Dashboards | `/dashboard`, `/dashboard/student`, `/dashboard/alumni`, `/dashboard/lecturer` | `/dashboard` selects the current role dashboard; individual dashboards are role-protected. |
 | Administration | `/admin`, `/admin/users`, `/admin/events`, `/admin/careers`, `/admin/verification`, `/admin/moderation`, `/admin/analytics`, `/admin/settings` | `ADMIN` only. |
 | Account workspace | `/settings`, `/announcements` | Authenticated members only. |
 | Fallback | Any unknown path | Renders the CAMPLY 404 page. |
 
-`ProtectedRoute` redirects unauthenticated visitors to `/login` and unauthorized roles to `/unauthorized`. The original destination is retained in router state so future sign-in flows can return the user appropriately.
+`ProtectedRoute` waits for the initial session check before deciding access. It redirects unauthenticated visitors to `/login` and unauthorized roles to `/unauthorized`. The original destination is retained in router state, and a successful sign-in returns there when it is safe to do so.
 
 ---
 
@@ -229,7 +259,7 @@ After connecting a live project, regenerate `src/lib/supabase/database.types.ts`
 
 | Store | Owns | Persistence / initial data |
 | :--- | :--- | :--- |
-| `useAuthStore` | Session profile, active role, sign-in, registration, profile edits | Session is restored from Supabase Auth on startup and resolved through `profiles.auth_user_id`; profile edits write to the database. |
+| `useAuthStore` | Session profile, active role, sign-in, registration, profile edits | Session is restored from Supabase Auth on startup and kept in sync with auth changes; profile edits write to the database. |
 | `useEventStore` | Events, search/category/date filters, registration and save actions | Reads `events`, `event_registrations`, and `saved_events`; falls back to `createMockEvents()`. |
 | `useCareerStore` | Job listings, filters, saved jobs, applications, job publishing | Reads `job_vacancies`, `companies`, `saved_jobs`, and `job_applications`; falls back to `createMockJobs()`. |
 | `useCommunityStore` | Member filters, faculties, connections, follows, messages, notifications | Reads `profiles`, `faculties`, `departments`, `connections`, `connection_requests`, `follows`, `messages`, and `notifications`; falls back to cloned fixtures. |
@@ -243,9 +273,10 @@ After connecting a live project, regenerate `src/lib/supabase/database.types.ts`
 
 The app remains usable without Supabase credentials. When `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` contain valid values, the typed client is enabled; both `https://` hosted projects and a local `http://` Supabase stack are supported.
 
-- Sign-in uses Supabase email/password authentication and resolves the application profile through `profiles.auth_user_id`.
-- Sign-up sends profile metadata to Supabase Auth. The database trigger creates the linked profile, and email confirmation is handled before the application treats the session as authenticated.
-- On page load, the active session is restored with `getSession()` and the profile is re-read from the database instead of trusting the cached local copy.
+- Sign-in uses Supabase email/password authentication and resolves the application profile through `profiles.auth_user_id`. The email domain must match the profile role, and known auth errors are shown as plain-language messages.
+- Sign-up sends profile metadata to Supabase Auth and requires a role-compatible email domain. The database trigger creates the linked profile, and email confirmation is handled before the application treats the session as authenticated.
+- On page load, the active session is restored with `getSession()` and the profile is re-read from the database instead of trusting the cached local copy. `onAuthStateChange` handles later sign-in, sign-out, token refresh, and password-recovery events.
+- Password reset sends a Supabase recovery link to `/reset-password`; that page updates the password only inside a valid recovery session and shows a generic confirmation on the request screen.
 - Events, jobs, members, connections, follows, messages, notifications, and mentorship requests are fetched from Supabase. Every mutation writes to the database before updating local state; the mock path is used only when Supabase is not configured.
 - Student registrations are created as verified students. Alumni and lecturer selections are recorded as requested roles and remain student accounts until an administrator verifies them.
 - The migration enables RLS for application tables. Policies are ownership-aware for profiles, events, jobs, registrations, applications, saved items, connections, mentorship, notifications, and reports.
@@ -265,7 +296,7 @@ npm run build
 
 The command runs TypeScript project checking and creates the production Vite bundle. For local route smoke testing, run `npm run dev` and open a public route, a protected dashboard route, an admin route, and an unknown URL. The SPA server should return the app shell; React Router then enforces access or renders the 404 page.
 
-For a live backend, apply both migrations, configure `.env.local`, register a test student account, and verify that a `profiles.auth_user_id` value is created. Test an alumni or lecturer sign-up separately to confirm it remains pending until an administrator changes the role.
+For a live backend, apply all migrations, configure `.env.local`, and sign in with one of the seeded role emails to verify that `profiles.auth_user_id` is linked. Register a new account separately with a role-compatible domain and confirm that an alumni or lecturer sign-up remains pending until an administrator changes the role.
 
 ---
 
