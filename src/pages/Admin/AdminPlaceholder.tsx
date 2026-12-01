@@ -15,13 +15,13 @@ export const AdminPlaceholder: React.FC<AdminPlaceholderProps> = ({ section }) =
           <ShieldCheck className="w-7 h-7" />
         </div>
 
-        <span className="text-[10px] font-bold uppercase tracking-wider text-[#7865F5] block mb-1">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6252C0] dark:text-[#A69CFF] block mb-1">
           Admin Only
         </span>
         <h1 className="text-xl font-extrabold text-[#111111] dark:text-[#F5F5F5] tracking-tight mb-2">
           {section}
         </h1>
-        <p className="text-xs text-[#929292] dark:text-[#A0A0A0] mb-6 max-w-sm mx-auto leading-relaxed">
+        <p className="text-xs text-neutral-600 dark:text-neutral-400 mb-6 max-w-sm mx-auto leading-relaxed">
           This administration module is under development and will be available in the next release.
         </p>
 

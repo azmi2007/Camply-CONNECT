@@ -16,17 +16,22 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
   fallback = null,
   children
 }) => {
-  const { user, isAuthenticated } = useAuthStore();
+  const { user, isAuthenticated, activeRole, roleAssignments, adminPermissions, accountStatus } = useAuthStore();
 
   if (!isAuthenticated || !user) {
     return <>{fallback}</>;
   }
 
-  if (allowedRoles && !hasAnyRole(user.role, allowedRoles)) {
+  const assignment = roleAssignments.find((item) => item.role === activeRole);
+  if (accountStatus !== 'ACTIVE' || assignment?.verification_status !== 'APPROVED') {
     return <>{fallback}</>;
   }
 
-  if (permission && !hasPermission(user.role, permission)) {
+  if (allowedRoles && (!activeRole || !hasAnyRole(activeRole, allowedRoles))) {
+    return <>{fallback}</>;
+  }
+
+  if (permission && !hasPermission(activeRole, permission, adminPermissions)) {
     return <>{fallback}</>;
   }
 

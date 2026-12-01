@@ -1,211 +1,438 @@
-import { Profile, UserRole } from '../../types';
+import { Session, User } from '@supabase/supabase-js';
 import { DEMO_USERS } from '../../data/mockData';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
+import { AccountStatus, Profile, UserRole, UserRoleAssignment, VerificationStatus } from '../../types';
 
-export type PublicLoginRole = 'STUDENT' | 'ALUMNI' | 'LECTURER';
+export type PublicLoginRole = Exclude<UserRole, 'ADMIN'>;
 
-export interface LoginCredentials {
-  role: UserRole;
-  identifier: string; // NIM for student, Email/Alumni ID for alumni, NIDN/NIP for lecturer, username for admin
-  password: string;
+export interface AuthContextData {
+  user: Profile;
+  roles: UserRoleAssignment[];
+  adminPermissions: string[];
 }
 
 export interface AuthResult {
   success: boolean;
-  user?: Profile;
+  context?: AuthContextData;
+  error?: string;
+  message?: string;
+}
+
+export interface RegistrationInput extends Partial<Profile> {
+  password: string;
+  invitationToken?: string;
+}
+
+export interface ProfileUpdateResult {
+  success: boolean;
+  profile?: Partial<Profile>;
   error?: string;
 }
 
-async function sha256Hex(value: string): Promise<string> {
-  const data = new TextEncoder().encode(value);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+const isUserRole = (value: unknown): value is UserRole =>
+  value === 'STUDENT' || value === 'ALUMNI' || value === 'LECTURER' || value === 'ADMIN';
+
+const isVerificationStatus = (value: unknown): value is VerificationStatus =>
+  value === 'PENDING' || value === 'APPROVED' || value === 'REJECTED' || value === 'SUSPENDED';
+
+const getPreferredRole = (roles: UserRoleAssignment[]): UserRole => {
+  try {
+    const savedRole = localStorage.getItem('camply_active_role');
+    if (roles.some((assignment) =>
+      assignment.role === savedRole && assignment.verification_status === 'APPROVED'
+    )) {
+      return savedRole as UserRole;
+    }
+  } catch {
+    // The preference is optional and is always checked against database assignments.
+  }
+
+  return roles.find((assignment) => assignment.verification_status === 'APPROVED')?.role
+    ?? roles[0].role;
+};
+
+const getRoleProfile = async (userId: string, role: UserRole) => {
+  if (!supabase) return { data: null, error: null };
+  const table = role === 'STUDENT'
+    ? 'student_profiles'
+    : role === 'ALUMNI'
+      ? 'alumni_profiles'
+      : role === 'LECTURER'
+        ? 'lecturer_profiles'
+        : null;
+  if (!table) return { data: null, error: null };
+  return supabase.from(table).select('*').eq('user_id', userId).maybeSingle();
+};
+
+const buildProfile = (
+  profileRow: Record<string, unknown>,
+  roleProfileRow: Record<string, unknown> | null,
+  role: UserRole,
+  roleStatus: VerificationStatus,
+  accountStatus: AccountStatus
+): Profile => ({
+  ...profileRow,
+  id: String(profileRow.id),
+  full_name: String(profileRow.full_name || ''),
+  email: String(profileRow.email || ''),
+  role,
+  student_id: role === 'STUDENT'
+    ? String(roleProfileRow?.student_id || profileRow.student_id || '')
+    : undefined,
+  alumni_id: role === 'ALUMNI'
+    ? String(roleProfileRow?.alumni_id || profileRow.alumni_id || profileRow.student_id || '')
+    : undefined,
+  lecturer_id: role === 'LECTURER'
+    ? String(roleProfileRow?.lecturer_id || profileRow.lecturer_id || '')
+    : undefined,
+  enrollment_year: role === 'STUDENT'
+    ? (roleProfileRow?.enrollment_year as number | undefined) ?? (profileRow.enrollment_year as number | undefined)
+    : undefined,
+  expected_graduation_year: role === 'STUDENT'
+    ? (roleProfileRow?.expected_graduation_year as number | undefined)
+      ?? (profileRow.expected_graduation_year as number | undefined)
+    : undefined,
+  graduation_year: role === 'ALUMNI'
+    ? (roleProfileRow?.graduation_year as number | undefined) ?? (profileRow.graduation_year as number | undefined)
+    : undefined,
+  faculty: String(roleProfileRow?.faculty || profileRow.faculty || ''),
+  major: role === 'LECTURER'
+    ? String(roleProfileRow?.department || profileRow.major || '')
+    : String(roleProfileRow?.department || profileRow.major || ''),
+  department: role === 'LECTURER'
+    ? String(roleProfileRow?.department || profileRow.department || '')
+    : String(profileRow.department || ''),
+  role_verification_status: roleStatus,
+  account_status: accountStatus,
+  avatar_url: String(profileRow.avatar_url || ''),
+  university: String(profileRow.university || ''),
+  created_at: typeof profileRow.created_at === 'string' ? profileRow.created_at : undefined
+}) as Profile;
+
+async function loadAuthContext(user: User): Promise<AuthResult> {
+  if (!supabase) {
+    return { success: false, error: 'Supabase is not configured.' };
+  }
+
+  const [profileResult, rolesResult, permissionsResult] = await Promise.all([
+    supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+    supabase
+      .from('user_roles')
+      .select('id, role, verification_status, assigned_at, verified_at, rejection_reason')
+      .eq('user_id', user.id)
+      .order('assigned_at', { ascending: true }),
+    supabase.from('admin_permissions').select('permission').eq('user_id', user.id)
+  ]);
+
+  if (profileResult.error || rolesResult.error || permissionsResult.error) {
+    return {
+      success: false,
+      error: profileResult.error?.message
+        || rolesResult.error?.message
+        || permissionsResult.error?.message
+        || 'Unable to load your account permissions.'
+    };
+  }
+
+  const profileRow = profileResult.data as Record<string, unknown> | null;
+  if (!profileRow) {
+    return {
+      success: false,
+      error: 'Your account profile is not ready. Contact the CAMPLY administrator.'
+    };
+  }
+
+  const roles = (rolesResult.data || []).flatMap((row) => {
+    if (!isUserRole(row.role) || !isVerificationStatus(row.verification_status)) return [];
+    return [{
+      id: String(row.id),
+      role: row.role,
+      verification_status: row.verification_status,
+      assigned_at: String(row.assigned_at || ''),
+      verified_at: typeof row.verified_at === 'string' ? row.verified_at : null,
+      rejection_reason: typeof row.rejection_reason === 'string' ? row.rejection_reason : null
+    }];
+  });
+
+  if (roles.length === 0) {
+    return {
+      success: false,
+      error: 'No role is assigned to this account. Contact the CAMPLY administrator.'
+    };
+  }
+
+  const accountStatus = profileRow.account_status === 'SUSPENDED'
+    || profileRow.account_status === 'DISABLED'
+    ? profileRow.account_status
+    : 'ACTIVE';
+  const role = getPreferredRole(roles);
+  const roleStatus = roles.find((assignment) => assignment.role === role)!.verification_status;
+  const roleProfileResult = await getRoleProfile(user.id, role);
+  if (roleProfileResult.error) {
+    return { success: false, error: roleProfileResult.error.message };
+  }
+  const roleProfileRow = roleProfileResult.data as Record<string, unknown> | null;
+  const adminPermissions = (permissionsResult.data || [])
+    .map((row) => row.permission)
+    .filter((permission): permission is string => typeof permission === 'string');
+
+  return {
+    success: true,
+    context: {
+      user: {
+        ...buildProfile(profileRow, roleProfileRow, role, roleStatus, accountStatus),
+        admin_permissions: adminPermissions
+      },
+      roles,
+      adminPermissions
+    }
+  };
 }
 
-// SHA-256 digest checked exclusively in local development prototype mode
-const DEV_ADMIN_DIGEST = '41e5653fc7aeb894026d6bb7b2db7f65902b454945fa8fd65a6327047b5277fb';
+async function authenticateDemo(identifier: string, password: string): Promise<AuthResult> {
+  const normalized = identifier.trim().toLowerCase();
+  const demoAccounts: Array<{
+    role: UserRole;
+    user: Profile;
+    password: string;
+    identifiers: string[];
+  }> = [
+    {
+      role: 'STUDENT',
+      user: DEMO_USERS.student,
+      password: 'student123',
+      identifiers: ['23100001', DEMO_USERS.student.email.toLowerCase()]
+    },
+    {
+      role: 'ALUMNI',
+      user: DEMO_USERS.alumni,
+      password: 'alumni123',
+      identifiers: ['alumni@camply.demo', 'alm-2021-001', DEMO_USERS.alumni.email.toLowerCase()]
+    },
+    {
+      role: 'LECTURER',
+      user: DEMO_USERS.lecturer,
+      password: 'lecturer123',
+      identifiers: ['0012345678', DEMO_USERS.lecturer.email.toLowerCase()]
+    }
+  ];
+
+  const account = demoAccounts.find((candidate) =>
+    candidate.identifiers.includes(normalized) && candidate.password === password
+  );
+  if (!account) {
+    return { success: false, error: 'Email/ID atau kata sandi tidak valid.' };
+  }
+
+  const assignment: UserRoleAssignment = {
+    id: `demo-${account.role.toLowerCase()}`,
+    role: account.role,
+    verification_status: 'APPROVED',
+    assigned_at: account.user.created_at || new Date().toISOString(),
+    verified_at: account.user.created_at || new Date().toISOString()
+  };
+  return {
+    success: true,
+    context: {
+      user: { ...account.user, role_verification_status: 'APPROVED', account_status: 'ACTIVE' },
+      roles: [assignment],
+      adminPermissions: []
+    }
+  };
+}
+
+const applySession = async (session: Session): Promise<AuthResult> => {
+  if (!supabase) return { success: false, error: 'Supabase is not configured.' };
+  const { error } = await supabase.auth.setSession({
+    access_token: session.access_token,
+    refresh_token: session.refresh_token
+  });
+  if (error) return { success: false, error: error.message };
+  return loadAuthContext(session.user);
+};
 
 export const authService = {
-  async authenticatePublicRole(credentials: LoginCredentials): Promise<AuthResult> {
-    await new Promise((r) => setTimeout(r, 350));
-
-    const identifier = credentials.identifier.trim();
-    const password = credentials.password;
-
-    if (!identifier || !password) {
-      return { success: false, error: 'Please enter both your institutional identifier and password.' };
+  async authenticate(identifier: string, password: string): Promise<AuthResult> {
+    const trimmedIdentifier = identifier.trim();
+    if (!trimmedIdentifier || !password) {
+      return { success: false, error: 'Masukkan email/ID dan kata sandi.' };
     }
 
-    // Production Supabase path when configured
-    if (isSupabaseConfigured && supabase) {
+    if (!isSupabaseConfigured || !supabase) {
+      return authenticateDemo(trimmedIdentifier, password);
+    }
+
+    if (trimmedIdentifier.includes('@')) {
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: identifier,
+        email: trimmedIdentifier,
         password
       });
       if (error || !data.user) {
-        return { success: false, error: error?.message || 'Invalid credentials.' };
+        return { success: false, error: 'Email/ID atau kata sandi tidak valid.' };
       }
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', data.user.id)
-        .single();
-      if (profileData) {
-        return { success: true, user: profileData as Profile };
-      }
+      const result = await loadAuthContext(data.user);
+      if (!result.success) await supabase.auth.signOut();
+      return result;
     }
 
-    // Prototype mock authentication (role strictly determined by verified account)
-    if (credentials.role === 'STUDENT') {
-      const isValidDemo =
-        (identifier === '23100001' || identifier.toLowerCase() === DEMO_USERS.student.email.toLowerCase()) &&
-        password === 'student123';
-      if (!isValidDemo) {
-        return { success: false, error: 'Invalid Student ID (NIM) or password.' };
-      }
-      return {
-        success: true,
-        user: {
-          ...DEMO_USERS.student,
-          student_id: '23100001'
-        }
-      };
+    const { data, error } = await supabase.functions.invoke<{ session: Session }>(
+      'login-with-identifier',
+      { body: { identifier: trimmedIdentifier, password } }
+    );
+    if (error || !data?.session) {
+      return { success: false, error: 'Email/ID atau kata sandi tidak valid.' };
     }
-
-    if (credentials.role === 'ALUMNI') {
-      const isValidDemo =
-        (identifier.toLowerCase() === 'alumni@camply.demo' ||
-          identifier.toLowerCase() === DEMO_USERS.alumni.email.toLowerCase() ||
-          identifier.toUpperCase() === 'ALM-2021-001') &&
-        password === 'alumni123';
-      if (!isValidDemo) {
-        return { success: false, error: 'Invalid Alumni email/ID or password.' };
-      }
-      return {
-        success: true,
-        user: {
-          ...DEMO_USERS.alumni,
-          email: 'alumni@camply.demo'
-        }
-      };
-    }
-
-    if (credentials.role === 'LECTURER') {
-      const isValidDemo =
-        (identifier === '0012345678' ||
-          identifier.toLowerCase() === DEMO_USERS.lecturer.email.toLowerCase()) &&
-        password === 'lecturer123';
-      if (!isValidDemo) {
-        return { success: false, error: 'Invalid Lecturer ID (NIDN/NIP) or password.' };
-      }
-      return {
-        success: true,
-        user: {
-          ...DEMO_USERS.lecturer,
-          lecturer_id: '0012345678'
-        }
-      };
-    }
-
-    return { success: false, error: 'Unsupported public login role.' };
+    const result = await applySession(data.session);
+    if (!result.success) await supabase.auth.signOut();
+    return result;
   },
 
-  async authenticateAdmin(username: string, password: string): Promise<AuthResult> {
-    await new Promise((r) => setTimeout(r, 400));
+  async loadCurrentUser(user: User): Promise<AuthResult> {
+    return loadAuthContext(user);
+  },
 
-    const trimmedUser = username.trim().toLowerCase();
-    if (!trimmedUser || !password) {
-      return { success: false, error: 'Admin username and password are required.' };
-    }
-
-    // Production Supabase Auth path
-    if (isSupabaseConfigured && supabase) {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: trimmedUser,
-        password
-      });
-      if (error || !data.user) {
-        return { success: false, error: 'Invalid administrator credentials.' };
-      }
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', data.user.id)
-        .single();
-      if (!profileData || profileData.role !== 'ADMIN') {
-        return { success: false, error: 'Account lacks administrative authorization.' };
-      }
-      return { success: true, user: profileData as Profile };
-    }
-
-    // Local development prototype verification ONLY
-    const allowDevAdmin =
-      import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEV_ADMIN_AUTH === 'true';
-
-    if (!allowDevAdmin) {
+  async registerMember(input: RegistrationInput): Promise<AuthResult> {
+    if (!supabase || !isSupabaseConfigured) {
       return {
         success: false,
-        error: 'Administrative login requires a configured backend authentication server in production.'
+        error: 'Pendaftaran membutuhkan koneksi Supabase. Mode demo hanya menyediakan akun demo.'
       };
     }
 
-    const expectedUser = (import.meta.env.VITE_DEV_ADMIN_USERNAME || 'admin').toLowerCase();
-    const inputDigest = await sha256Hex(password);
-    const matchesEnvPass =
-      Boolean(import.meta.env.VITE_DEV_ADMIN_PASSWORD) &&
-      password === import.meta.env.VITE_DEV_ADMIN_PASSWORD;
+    const requestedRole = input.role;
+    if (requestedRole !== 'STUDENT' && requestedRole !== 'ALUMNI' && requestedRole !== 'LECTURER') {
+      return { success: false, error: 'Role pendaftaran tidak didukung.' };
+    }
+    if (requestedRole === 'LECTURER' && !input.invitationToken?.trim()) {
+      return { success: false, error: 'Pendaftaran dosen memerlukan undangan institusi yang valid.' };
+    }
 
-    if (trimmedUser === expectedUser && (inputDigest === DEV_ADMIN_DIGEST || matchesEnvPass)) {
+    const { data, error } = await supabase.auth.signUp({
+      email: input.email || '',
+      password: input.password,
+      options: {
+        data: {
+          full_name: input.full_name,
+          requested_role: requestedRole,
+          invitation_token: input.invitationToken,
+          university: input.university,
+          faculty: input.faculty,
+          major: input.major,
+          student_id: input.student_id,
+          enrollment_year: input.enrollment_year,
+          expected_graduation_year: input.expected_graduation_year,
+          alumni_id: requestedRole === 'ALUMNI' ? input.student_id : undefined,
+          graduation_year: input.graduation_year,
+          current_company: input.current_company,
+          current_position: input.current_position,
+          department: input.department,
+          lecturer_id: input.lecturer_id
+        }
+      }
+    });
+
+    if (error) return { success: false, error: error.message };
+    if (!data.user) {
+      return { success: false, error: 'Supabase tidak mengembalikan akun pendaftaran.' };
+    }
+    if (!data.session) {
       return {
         success: true,
-        user: DEMO_USERS.admin
+        message: 'Akun dibuat. Periksa email untuk mengonfirmasi alamat sebelum masuk.'
       };
     }
 
-    return { success: false, error: 'Invalid administrator credentials.' };
+    const result = await loadAuthContext(data.user);
+    if (!result.success) return result;
+    return {
+      ...result,
+      message: 'Pendaftaran diterima. Role Anda menunggu verifikasi.'
+    };
   },
 
-  async registerMember(profileData: Partial<Profile>): Promise<AuthResult> {
-    await new Promise((r) => setTimeout(r, 350));
+  async requestPasswordReset(email: string): Promise<{ success: boolean; error?: string }> {
+    if (!supabase || !isSupabaseConfigured) {
+      return { success: false, error: 'Pemulihan kata sandi membutuhkan koneksi Supabase.' };
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`
+    });
+    return error ? { success: false, error: error.message } : { success: true };
+  },
 
-    // Strictly prevent self-registration as ADMIN
-    const requestedRole: PublicLoginRole =
-      profileData.role === 'ALUMNI' || profileData.role === 'LECTURER'
-        ? profileData.role
-        : 'STUDENT';
+  async updatePassword(password: string): Promise<{ success: boolean; error?: string }> {
+    if (!supabase || !isSupabaseConfigured) {
+      return { success: false, error: 'Pengaturan ulang kata sandi membutuhkan koneksi Supabase.' };
+    }
+    const { error } = await supabase.auth.updateUser({ password });
+    return error ? { success: false, error: error.message } : { success: true };
+  },
 
-    const newUser: Profile = {
-      id: `user-${Date.now()}`,
-      full_name: profileData.full_name || 'New Member',
-      email: profileData.email || 'user@camply.edu',
-      role: requestedRole,
-      avatar_url:
-        profileData.avatar_url ||
-        'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=256&auto=format&fit=crop&q=80',
-      headline:
-        profileData.headline ||
-        `${requestedRole.charAt(0) + requestedRole.slice(1).toLowerCase()} at ${profileData.university || 'Campus'}`,
-      bio: profileData.bio || 'Recently joined CAMPLY network.',
-      university: profileData.university || 'Universitas Indonesia',
-      faculty: profileData.faculty,
-      major: profileData.major,
-      student_id: requestedRole === 'STUDENT' ? profileData.student_id : undefined,
-      enrollment_year: requestedRole === 'STUDENT' ? profileData.enrollment_year : undefined,
-      expected_graduation_year:
-        requestedRole === 'STUDENT' ? profileData.expected_graduation_year : undefined,
-      graduation_year: requestedRole === 'ALUMNI' ? profileData.graduation_year : undefined,
-      current_company: requestedRole === 'ALUMNI' ? profileData.current_company : undefined,
-      current_position: requestedRole === 'ALUMNI' ? profileData.current_position : undefined,
-      department: requestedRole === 'LECTURER' ? profileData.department : undefined,
-      lecturer_id: requestedRole === 'LECTURER' ? profileData.lecturer_id : undefined,
-      skills: profileData.skills || ['Communication', 'Teamwork'],
-      connections_count: 1,
-      mutual_connections: 0,
-      created_at: new Date().toISOString()
+  async updateProfile(
+    userId: string,
+    role: UserRole,
+    updates: Partial<Profile>
+  ): Promise<ProfileUpdateResult> {
+    if (!supabase || !isSupabaseConfigured) {
+      return {
+        success: false,
+        error: 'Profile changes require a configured Supabase project.'
+      };
+    }
+
+    const safeUpdates: Partial<Profile> = {
+      ...(typeof updates.full_name === 'string' ? { full_name: updates.full_name.trim() } : {}),
+      ...(typeof updates.avatar_url === 'string' ? { avatar_url: updates.avatar_url.trim() } : {}),
+      ...(typeof updates.bio === 'string' ? { bio: updates.bio.trim() } : {}),
+      ...(typeof updates.headline === 'string' ? { headline: updates.headline.trim() } : {}),
+      ...(typeof updates.university === 'string' ? { university: updates.university.trim() } : {}),
+      ...(typeof updates.faculty === 'string' ? { faculty: updates.faculty.trim() } : {}),
+      ...(typeof updates.major === 'string' ? { major: updates.major.trim() } : {}),
+      ...(typeof updates.current_company === 'string' ? { current_company: updates.current_company.trim() } : {}),
+      ...(typeof updates.current_position === 'string' ? { current_position: updates.current_position.trim() } : {}),
+      ...(typeof updates.department === 'string' ? { department: updates.department.trim() } : {}),
+      ...(typeof updates.linkedin_url === 'string' ? { linkedin_url: updates.linkedin_url.trim() } : {}),
+      ...(typeof updates.github_url === 'string' ? { github_url: updates.github_url.trim() } : {}),
+      ...(typeof updates.portfolio_url === 'string' ? { portfolio_url: updates.portfolio_url.trim() } : {})
     };
 
-    return { success: true, user: newUser };
+    const identityUpdates: Record<string, string | number> = {};
+    if (typeof updates.student_id === 'string') identityUpdates.student_id = updates.student_id.trim();
+    if (typeof updates.alumni_id === 'string') identityUpdates.alumni_id = updates.alumni_id.trim();
+    if (typeof updates.lecturer_id === 'string') identityUpdates.lecturer_id = updates.lecturer_id.trim();
+    if (typeof updates.enrollment_year === 'number') identityUpdates.enrollment_year = updates.enrollment_year;
+    if (typeof updates.expected_graduation_year === 'number') {
+      identityUpdates.expected_graduation_year = updates.expected_graduation_year;
+    }
+    if (typeof updates.graduation_year === 'number') identityUpdates.graduation_year = updates.graduation_year;
+
+    const { error } = await supabase.rpc('update_own_profile', {
+      requested_role: role,
+      profile_updates: safeUpdates,
+      identity_updates: identityUpdates
+    });
+    if (error) return { success: false, error: error.message };
+    return {
+      success: true,
+      profile: {
+        ...safeUpdates,
+        ...(role === 'STUDENT' && typeof updates.student_id === 'string'
+          ? { student_id: updates.student_id.trim() }
+          : {}),
+        ...(role === 'ALUMNI' && typeof updates.alumni_id === 'string'
+          ? { alumni_id: updates.alumni_id.trim() }
+          : {}),
+        ...(role === 'LECTURER' && typeof updates.lecturer_id === 'string'
+          ? { lecturer_id: updates.lecturer_id.trim() }
+          : {})
+      }
+    };
+  },
+
+  async signOut(): Promise<void> {
+    if (supabase && isSupabaseConfigured) {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    }
   }
 };

@@ -1,4 +1,15 @@
 export type UserRole = 'STUDENT' | 'ALUMNI' | 'LECTURER' | 'ADMIN';
+export type VerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
+
+export interface UserRoleAssignment {
+  id: string;
+  role: UserRole;
+  verification_status: VerificationStatus;
+  assigned_at: string;
+  verified_at?: string | null;
+  rejection_reason?: string | null;
+}
 
 export type EventCategory = 
   | 'All Events'
@@ -42,6 +53,9 @@ export interface Profile {
   full_name: string;
   email: string;
   role: UserRole;
+  role_verification_status?: VerificationStatus;
+  account_status?: AccountStatus;
+  admin_permissions?: string[];
   avatar_url: string;
   cover_url?: string;
   bio?: string;
@@ -59,6 +73,7 @@ export interface Profile {
   expected_graduation_year?: number;
 
   // Alumni
+  alumni_id?: string;
   graduation_year?: number;
   current_company?: string;
   current_position?: string;
