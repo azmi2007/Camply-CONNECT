@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Lock, User } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Lock, User } from 'lucide-react';
 import { DEMO_LOGIN_ACCOUNTS } from '../authService';
 import { Button } from '../../../components/ui/Button';
 import { isSupabaseConfigured } from '../../../lib/supabase/client';
@@ -8,7 +8,6 @@ import { isSupabaseConfigured } from '../../../lib/supabase/client';
 interface LoginFormProps {
   isLoading: boolean;
   error: string | null;
-  successMessage: string | null;
   onSubmit: (identifier: string, password: string) => void;
 }
 
@@ -17,7 +16,6 @@ const publicDemoAccounts = DEMO_LOGIN_ACCOUNTS.filter((account) => account.role 
 export const LoginForm: React.FC<LoginFormProps> = ({
   isLoading,
   error,
-  successMessage,
   onSubmit
 }) => {
   const [identifier, setIdentifier] = useState('');
@@ -45,13 +43,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         </div>
       )}
 
-      {successMessage && (
-        <div role="status" className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm leading-5 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{successMessage}</span>
-        </div>
-      )}
-
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
           <label htmlFor="login-identifier" className="mb-2 block text-sm font-medium text-[#242424] dark:text-[#E4E4E4]">
@@ -61,7 +52,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
             <input
               id="login-identifier"
-              type="text"
+              type={isSupabaseConfigured ? 'email' : 'text'}
               required
               autoComplete="username"
               value={identifier}

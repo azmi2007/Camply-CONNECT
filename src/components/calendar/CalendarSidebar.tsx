@@ -52,8 +52,7 @@ export const CalendarSidebar: React.FC<CalendarSidebarProps> = ({
   const { user } = useAuthStore();
   const requireAuthentication = useRequireAuthentication();
 
-  // Anchored on Nov 2026 (matches current mock events & local time)
-  const todayDate = useMemo(() => new Date(2026, 10, 26), []);
+  const todayDate = useMemo(() => new Date(), []);
   const [currentMonth, setCurrentMonth] = useState(startOfMonth(todayDate));
 
   const filterCategories: EventCategory[] = [

@@ -1,16 +1,36 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
-import { ArrowLeft, Mail, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Mail, CheckCircle2 } from 'lucide-react';
+import { isSupabaseConfigured } from '../../lib/supabase/client';
+import { sendPasswordReset } from '../../lib/supabase/api/auth';
 
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-    setIsSubmitted(true);
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const value = email.trim();
+    if (!value) return;
+
+    setError(null);
+    if (!isSupabaseConfigured) {
+      setError('Password reset requires a connected Supabase project.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      await sendPasswordReset(value);
+    } catch {
+      // Keep the same confirmation for every email so accounts cannot be enumerated.
+    } finally {
+      setIsLoading(false);
+      setIsSubmitted(true);
+    }
   };
 
   return (
@@ -33,14 +53,22 @@ export const ForgotPasswordPage: React.FC = () => {
               Enter your university email address and we'll send you a secure link to reset your account password.
             </p>
 
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                <label htmlFor="reset-email" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                   University Email Address
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    id="reset-email"
                     type="email"
                     required
                     value={email}
@@ -51,7 +79,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 </div>
               </div>
 
-              <Button variant="primary" size="lg" type="submit" className="w-full mt-2">
+              <Button variant="primary" size="lg" type="submit" isLoading={isLoading} className="w-full mt-2">
                 Send Reset Link
               </Button>
             </form>
@@ -74,4 +102,3 @@ export const ForgotPasswordPage: React.FC = () => {
     </div>
   );
 };
-

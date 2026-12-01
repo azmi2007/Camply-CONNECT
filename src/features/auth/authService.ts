@@ -1,6 +1,12 @@
 import { Profile, RegistrationInput, UserRole } from '../../types';
 import { DEMO_USERS } from '../../data/mockData';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
+import { isSupabaseConfigured } from '../../lib/supabase/client';
+import {
+  signInWithPassword,
+  signOut as signOutRemote,
+  signUpWithMetadata
+} from '../../lib/supabase/api/auth';
+import { fetchProfileByAuthUserId } from '../../lib/supabase/api/profiles';
 import { toProfile } from '../../lib/supabase/mappers';
 
 export type PublicLoginRole = 'STUDENT' | 'ALUMNI' | 'LECTURER';
@@ -34,34 +40,34 @@ export const DEMO_LOGIN_ACCOUNTS: DemoLoginAccount[] = [
   {
     role: 'STUDENT',
     label: 'Student',
-    identifier: '23100001',
-    password: 'mahasiswa123',
-    placeholder: 'Example: 23100001',
-    identifiers: ['23100001', DEMO_USERS.student.email]
+    identifier: 'alex.student@student.com',
+    password: 'student123',
+    placeholder: 'Example: alex.student@student.com',
+    identifiers: ['alex.student@student.com']
   },
   {
     role: 'ALUMNI',
     label: 'Alumni',
-    identifier: 'ALM-2021-001',
+    identifier: 'sarah.alumni@alumni.com',
     password: 'alumni123',
-    placeholder: 'Example: ALM-2021-001',
-    identifiers: ['ALM-2021-001', 'alumni@camply.demo', DEMO_USERS.alumni.email]
+    placeholder: 'Example: sarah.alumni@alumni.com',
+    identifiers: ['sarah.alumni@alumni.com']
   },
   {
     role: 'LECTURER',
     label: 'Lecturer',
-    identifier: 'DSN-001',
-    password: 'dosen123',
-    placeholder: 'Example: DSN-001',
-    identifiers: ['DSN-001', '0012345678', DEMO_USERS.lecturer.lecturer_id || '', DEMO_USERS.lecturer.email]
+    identifier: 'marcus.lecturer@lecture.com',
+    password: 'lecturer123',
+    placeholder: 'Example: marcus.lecturer@lecture.com',
+    identifiers: ['marcus.lecturer@lecture.com']
   },
   {
     role: 'ADMIN',
     label: 'Admin',
-    identifier: 'ADM-001',
+    identifier: 'admin@admin.com',
     password: 'admin123',
-    placeholder: 'Example: ADM-001',
-    identifiers: ['ADM-001', 'admin', DEMO_USERS.admin.email]
+    placeholder: 'Example: admin@admin.com',
+    identifiers: ['admin@admin.com']
   }
 ];
 
@@ -72,13 +78,54 @@ const demoUserByRole: Record<UserRole, Profile> = {
   ADMIN: DEMO_USERS.admin
 };
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const ROLE_EMAIL_DOMAINS: Record<UserRole, string> = {
+  STUDENT: '@student.com',
+  ALUMNI: '@alumni.com',
+  LECTURER: '@lecture.com',
+  ADMIN: '@admin.com'
+};
+const LOGIN_EMAIL_DOMAINS = Object.values(ROLE_EMAIL_DOMAINS);
+
+const emailDomain = (email: string) => {
+  const at = email.lastIndexOf('@');
+  return at === -1 ? '' : email.slice(at).toLowerCase();
+};
+
+const roleForEmailCheck = (profile: Profile): UserRole =>
+  profile.requested_role && profile.verification_status === 'PENDING'
+    ? profile.requested_role
+    : profile.role;
+
 const matchesIdentifier = (value: string, candidate: string) =>
   value.toLocaleLowerCase() === candidate.toLocaleLowerCase();
 
+const describeAuthError = (error: unknown, fallback: string) => {
+  const message = error instanceof Error ? error.message : String(error || '');
+  const normalized = message.toLowerCase();
+
+  if (normalized.includes('invalid login credentials')) {
+    return 'Incorrect email or password.';
+  }
+  if (normalized.includes('email not confirmed')) {
+    return 'Confirm your email address before signing in.';
+  }
+  if (normalized.includes('password should be at least')) {
+    return 'Use a password with at least 8 characters.';
+  }
+  if (normalized.includes('user already registered')) {
+    return 'An account with this email already exists.';
+  }
+  if (normalized.includes('failed to fetch') || normalized.includes('network')) {
+    return 'Unable to reach the sign-in service. Check your connection and try again.';
+  }
+
+  return message || fallback;
+};
+
 export const authService = {
   async authenticate(credentials: LoginCredentials): Promise<AuthResult> {
-    await new Promise((r) => setTimeout(r, 350));
-
     const identifier = credentials.identifier.trim();
     const password = credentials.password;
 
@@ -86,32 +133,49 @@ export const authService = {
       return { success: false, error: 'Enter your account ID and password to continue.' };
     }
 
-    // Production Supabase path when configured
-    if (isSupabaseConfigured && supabase) {
-      if (!identifier.includes('@')) {
-        return { success: false, error: 'Use your university email address to sign in.' };
+    if (isSupabaseConfigured) {
+      if (!LOGIN_EMAIL_DOMAINS.some((domain) => identifier.toLowerCase().endsWith(domain))) {
+        return {
+          success: false,
+          error: 'Use your role email: @student.com, @alumni.com, @lecture.com, or @admin.com.'
+        };
       }
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: identifier,
-        password
-      });
-      if (error || !data.user) {
-        return { success: false, error: error?.message || 'Invalid account ID or password.' };
+
+      try {
+        const authUser = await signInWithPassword(identifier, password);
+        let profile: Profile | null = null;
+        let profileError: unknown;
+
+        try {
+          profile = await fetchProfileByAuthUserId(authUser.id);
+        } catch (error) {
+          profileError = error;
+        }
+
+        if (profile) {
+          if (emailDomain(profile.email) !== ROLE_EMAIL_DOMAINS[roleForEmailCheck(profile)]) {
+            await signOutRemote().catch(() => undefined);
+            return {
+              success: false,
+              error: 'This email domain does not match your CAMPLY role.'
+            };
+          }
+          return { success: true, user: profile };
+        }
+
+        await signOutRemote().catch(() => undefined);
+        return {
+          success: false,
+          error: profileError
+            ? describeAuthError(profileError, 'Unable to load your CAMPLY profile.')
+            : 'Your account is missing a CAMPLY profile. Please contact an administrator.'
+        };
+      } catch (error) {
+        return { success: false, error: describeAuthError(error, 'Unable to sign in.') };
       }
-      const { data: profileData, error: profileError } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('auth_user_id', data.user.id)
-        .maybeSingle();
-      if (profileData) {
-        return { success: true, user: toProfile(profileData) };
-      }
-      await supabase.auth.signOut();
-      return {
-        success: false,
-        error: profileError?.message || 'Your account is missing a CAMPLY profile. Please contact an administrator.'
-      };
     }
+
+    await wait(350);
 
     // Prototype mock authentication. Role is inferred from the verified account,
     // never selected or set by the person signing in.
@@ -123,17 +187,9 @@ export const authService = {
       return { success: false, error: 'Invalid account ID or password.' };
     }
 
-    const baseUser = demoUserByRole[account.role];
     return {
       success: true,
-      user: {
-        ...baseUser,
-        student_id: account.role === 'STUDENT' ? account.identifier : baseUser.student_id,
-        lecturer_id:
-          account.role === 'LECTURER' || account.role === 'ADMIN'
-            ? account.identifier
-            : baseUser.lecturer_id
-      }
+      user: demoUserByRole[account.role]
     };
   },
 
@@ -148,54 +204,66 @@ export const authService = {
       return { success: false, error: 'Use a password with at least 8 characters.' };
     }
 
-    if (isSupabaseConfigured && supabase) {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password: profileData.password,
-        options: {
-          data: {
-            full_name: profileData.full_name.trim(),
-            requested_role: profileData.role,
-            university: profileData.university,
-            faculty: profileData.faculty,
-            major: profileData.major,
-            student_id: profileData.student_id,
-            enrollment_year: profileData.enrollment_year,
-            expected_graduation_year: profileData.expected_graduation_year,
-            graduation_year: profileData.graduation_year,
-            current_company: profileData.current_company,
-            current_position: profileData.current_position,
-            department: profileData.department,
-            lecturer_id: profileData.lecturer_id
-          }
-        }
-      });
-
-      if (error || !data.user) {
-        return { success: false, error: error?.message || 'Unable to create your account.' };
-      }
-
-      const { data: profileDataFromDb, error: profileError } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('auth_user_id', data.user.id)
-        .maybeSingle();
-
-      if (!profileDataFromDb) {
-        return {
-          success: false,
-          error: profileError?.message || 'Your account was created, but its profile is not ready yet. Please sign in again.'
-        };
-      }
-
+    const expectedDomain = ROLE_EMAIL_DOMAINS[profileData.role];
+    if (!email.endsWith(expectedDomain)) {
       return {
-        success: true,
-        user: toProfile(profileDataFromDb),
-        requiresEmailConfirmation: !data.session
+        success: false,
+        error: `Use an email ending in ${expectedDomain} for this role.`
       };
     }
 
-    await new Promise((r) => setTimeout(r, 350));
+    if (isSupabaseConfigured) {
+      try {
+        const { user, hasSession } = await signUpWithMetadata(email, profileData.password, {
+          full_name: profileData.full_name.trim(),
+          requested_role: profileData.role,
+          university: profileData.university,
+          faculty: profileData.faculty,
+          major: profileData.major,
+          student_id: profileData.student_id,
+          enrollment_year: profileData.enrollment_year,
+          expected_graduation_year: profileData.expected_graduation_year,
+          graduation_year: profileData.graduation_year,
+          current_company: profileData.current_company,
+          current_position: profileData.current_position,
+          department: profileData.department,
+          lecturer_id: profileData.lecturer_id
+        });
+
+        let profile: Profile | null = null;
+        let profileError: unknown;
+
+        try {
+          profile = await fetchProfileByAuthUserId(user.id);
+        } catch (error) {
+          profileError = error;
+        }
+
+        if (!profile) {
+          if (hasSession) {
+            await signOutRemote().catch(() => undefined);
+          }
+          return {
+            success: false,
+            error: profileError
+              ? describeAuthError(profileError, 'Unable to load your CAMPLY profile.')
+              : hasSession
+                ? 'Your account was created, but its profile is not ready yet. Please sign in again.'
+                : 'Account created. Confirm your email before signing in.'
+          };
+        }
+
+        return {
+          success: true,
+          user: profile,
+          requiresEmailConfirmation: !hasSession
+        };
+      } catch (error) {
+        return { success: false, error: describeAuthError(error, 'Unable to create your account.') };
+      }
+    }
+
+    await wait(350);
 
     // Strictly prevent self-registration as ADMIN
     const requestedRole: PublicLoginRole =
@@ -235,8 +303,12 @@ export const authService = {
   },
 
   async signOut(): Promise<void> {
-    if (isSupabaseConfigured && supabase) {
-      await supabase.auth.signOut();
+    if (isSupabaseConfigured) {
+      try {
+        await signOutRemote();
+      } catch (error) {
+        console.error('Unable to sign out from Supabase:', error);
+      }
     }
   }
 };

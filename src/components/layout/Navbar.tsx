@@ -12,7 +12,6 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useCommunityStore } from '../../store/useCommunityStore';
 import { useEventStore } from '../../store/useEventStore';
 import { useCareerStore } from '../../store/useCareerStore';
-import { FACULTIES_DATA } from '../../data/mockData';
 import { RoleBadge } from '../ui/RoleBadge';
 import { Button } from '../ui/Button';
 import { CamplyMark } from '../ui/CamplyMark';
@@ -26,7 +25,7 @@ export const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated } = useAuthStore();
-  const { members } = useCommunityStore();
+  const { members, faculties } = useCommunityStore();
   const { events } = useEventStore();
   const { jobs } = useCareerStore();
 
@@ -43,7 +42,7 @@ export const Navbar: React.FC = () => {
         members: members.slice(0, 3),
         events: events.slice(0, 2),
         jobs: jobs.slice(0, 2),
-        faculties: FACULTIES_DATA.slice(0, 2)
+        faculties: faculties.slice(0, 2)
       };
     }
     return {
@@ -71,13 +70,13 @@ export const Navbar: React.FC = () => {
             j.company.name.toLowerCase().includes(q)
         )
         .slice(0, 3),
-      faculties: FACULTIES_DATA.filter(
+      faculties: faculties.filter(
         (f) =>
           f.name.toLowerCase().includes(q) ||
           f.category_key.toLowerCase().includes(q)
       ).slice(0, 3)
     };
-  }, [globalQuery, members, events, jobs]);
+  }, [globalQuery, members, faculties, events, jobs]);
 
   return (
     <>

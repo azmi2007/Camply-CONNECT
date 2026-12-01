@@ -5,12 +5,22 @@ import { Briefcase, Sparkles, Calendar, Users, CheckCircle2, ArrowUpRight } from
 import { Button } from '../../components/ui/Button';
 import { SplitText } from '../../components/animations/SplitText';
 import { RoleBadge } from '../../components/ui/RoleBadge';
+import { formatCompactSalary, formatDate } from '../../lib/utils';
+import { EventItem, JobVacancy, Profile } from '../../types';
 
 interface HeroSectionProps {
-  onOpenCreateEvent?: () => void;
+  alumni?: Profile;
+  event?: EventItem;
+  job?: JobVacancy;
+  members: Profile[];
 }
 
-export const HeroSection: React.FC<HeroSectionProps> = () => {
+export const HeroSection: React.FC<HeroSectionProps> = ({ alumni, event, job, members }) => {
+  const facultyCount = new Set(members.map((m) => m.faculty).filter(Boolean)).size;
+  const connectionCount = members.reduce((total, m) => total + (m.connections_count ?? 0), 0);
+  const profilePath = (member: Profile) =>
+    member.role === 'ALUMNI' ? `/alumni/${member.id}` : `/profile/${member.id}`;
+
   return (
     <section className="relative pt-12 pb-16 lg:pt-16 lg:pb-24 overflow-hidden border-b border-[#EAEAEA] bg-white">
       {/* Subtle decorative curved lines inspired by modern editorial layouts */}
@@ -89,39 +99,34 @@ export const HeroSection: React.FC<HeroSectionProps> = () => {
             </motion.div>
 
             {/* Quick Trust / Connection Indicator */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.6, delay: 0.55 }}
-              className="flex items-center gap-5 mt-10 pt-6 border-t border-[#EAEAEA] text-xs text-neutral-500"
-            >
-              <div className="flex -space-x-2.5">
-                <img
-                  className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
-                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=128"
-                  alt="Student Member"
-                />
-                <img
-                  className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
-                  src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=128"
-                  alt="Alumni Member"
-                />
-                <img
-                  className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
-                  src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=128"
-                  alt="Faculty Lecturer"
-                />
-                <img
-                  className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
-                  src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=128"
-                  alt="Alumni Engineer"
-                />
-              </div>
-              <div className="flex flex-col">
-                <span className="font-bold text-[#111111]">10,000+ Connected Members</span>
-                <span>Students, verified alumni & faculty across 9 faculties</span>
-              </div>
-            </motion.div>
+            {members.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.6, delay: 0.55 }}
+                className="flex items-center gap-5 mt-10 pt-6 border-t border-[#EAEAEA] text-xs text-neutral-500"
+              >
+                <div className="flex -space-x-2.5">
+                  {members.slice(0, 4).map((member) => (
+                    <Link key={member.id} to={profilePath(member)} aria-label={member.full_name}>
+                      <img
+                        className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
+                        src={member.avatar_url}
+                        alt={member.full_name}
+                        width="32"
+                        height="32"
+                      />
+                    </Link>
+                  ))}
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-bold text-[#111111]">
+                    {members.length} members in the network
+                  </span>
+                  <span>Students, verified alumni & faculty across {facultyCount} faculties</span>
+                </div>
+              </motion.div>
+            )}
           </div>
 
           {/* Right Column: Floating Cards Composition */}
@@ -130,128 +135,163 @@ export const HeroSection: React.FC<HeroSectionProps> = () => {
             <div className="absolute w-[350px] sm:w-[470px] h-[350px] sm:h-[470px] rounded-full border border-[#EAEAEA] -z-0" />
             <div className="absolute w-[250px] sm:w-[350px] h-[250px] sm:h-[350px] rounded-full border border-dashed border-[#EAEAEA] -z-0" />
 
-            {/* Card 1: Floating Alumni Profile (Top Left) */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              whileHover={{ y: -6, transition: { duration: 0.2 } }}
-              className="absolute top-3 left-1 sm:left-4 w-64 sm:w-72 bg-white rounded-3xl p-4 shadow-xl border border-[#EAEAEA] z-20"
-            >
-              <Link to="/alumni/user-alumni-01" className="block">
-                <div className="flex items-center gap-3">
-                  <img
-                    src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=256"
-                    alt="Sarah Jenkins"
-                    className="w-12 h-12 rounded-2xl object-cover border border-neutral-100"
-                  />
-                  <div className="overflow-hidden">
-                    <div className="flex items-center gap-1.5">
-                      <h5 className="font-bold text-neutral-900 text-xs sm:text-sm truncate">
-                        Sarah Jenkins
-                      </h5>
-                      <RoleBadge role="ALUMNI" size="sm" showDot={false} />
-                    </div>
-                    <p className="text-[11px] text-[#929292] font-medium truncate">
-                      Senior Product Designer @ Stripe
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-3 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-[11px]">
-                  <span className="text-[#16A36A] font-semibold flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" />
-                    Mentorship Open
-                  </span>
-                  <span className="text-neutral-400 font-medium">Class of '21</span>
-                </div>
-              </Link>
-            </motion.div>
-
-            {/* Card 2: Upcoming Event Spotlight (Center Main) */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              whileHover={{ scale: 1.02, transition: { duration: 0.2 } }}
-              className="relative w-72 sm:w-80 bg-white rounded-3xl overflow-hidden shadow-2xl border border-[#EAEAEA] z-10"
-            >
-              <Link to="/events/event-01" className="block">
-                <div className="relative h-36 w-full">
-                  <img
-                    src="https://images.unsplash.com/photo-1531482615713-2afd69097998?w=800"
-                    alt="AI Engineering Seminar"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
-                  <span className="absolute top-3 left-3 bg-white/95 backdrop-blur-md text-[#111111] font-bold text-[10px] px-2.5 py-1 rounded-full uppercase tracking-wider">
-                    Seminar
-                  </span>
-                  <div className="absolute bottom-2.5 left-3 text-white text-xs font-semibold flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-neutral-300" />
-                    <span>Nov 26, 2026 • 13:30</span>
-                  </div>
-                </div>
-                <div className="p-4">
-                  <h5 className="font-bold text-[#111111] text-sm line-clamp-1">
-                    AI Engineering & Campus Tech 2026
-                  </h5>
-                  <p className="text-xs text-[#929292] mt-1 line-clamp-1">
-                    By Dr. Marcus Vance • 184 registered
-                  </p>
-                  <div className="mt-3 flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-neutral-400">
-                      Gd. A Auditorium & Zoom
-                    </span>
-                    <span className="text-xs font-bold text-[#16A36A] bg-emerald-50 px-2.5 py-1 rounded-full">
-                      66 seats left
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            </motion.div>
-
-            {/* Card 3: Career Opportunity (Bottom Right) */}
-            <motion.div
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
-              whileHover={{ y: -6, transition: { duration: 0.2 } }}
-              className="absolute bottom-3 right-1 sm:right-4 w-64 sm:w-72 bg-white rounded-3xl p-4 shadow-xl border border-[#EAEAEA] z-20"
-            >
-              <Link to="/careers" className="block">
-                <div className="flex items-center justify-between gap-3">
+            {/* Card 1: Alumni profile from the directory */}
+            {alumni && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.2 }}
+                whileHover={{ y: -6, transition: { duration: 0.2 } }}
+                className="absolute top-3 left-1 sm:left-4 w-64 sm:w-72 bg-white rounded-3xl p-4 shadow-xl border border-[#EAEAEA] z-20"
+              >
+                <Link to={`/alumni/${alumni.id}`} className="block">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#111111] text-white flex items-center justify-center font-black text-sm">
-                      L
-                    </div>
-                    <div>
-                      <h5 className="font-bold text-[#111111] text-xs sm:text-sm">
-                        Frontend Engineer Intern
-                      </h5>
-                      <p className="text-[11px] text-[#929292]">Linear • Remote</p>
+                    <img
+                      src={alumni.avatar_url}
+                      alt={alumni.full_name}
+                      width="48"
+                      height="48"
+                      className="w-12 h-12 shrink-0 rounded-2xl object-cover border border-neutral-100"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <h5 className="font-bold text-neutral-900 text-xs sm:text-sm truncate">
+                          {alumni.full_name}
+                        </h5>
+                        <RoleBadge role={alumni.role} size="sm" showDot={false} />
+                      </div>
+                      <p className="text-[11px] text-[#929292] font-medium truncate">
+                        {alumni.current_position && alumni.current_company
+                          ? `${alumni.current_position} @ ${alumni.current_company}`
+                          : alumni.headline || 'Verified alumni'}
+                      </p>
                     </div>
                   </div>
-                  <ArrowUpRight className="w-4 h-4 text-neutral-400 shrink-0" />
-                </div>
-                <div className="mt-3 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-neutral-800">IDR 8.5M - 12M / mo</span>
-                  <span className="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md font-semibold text-[10px]">
-                    Internship
-                  </span>
-                </div>
-              </Link>
-            </motion.div>
+                  <div className="mt-3 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-[11px]">
+                    <span className="text-[#16A36A] font-semibold flex items-center gap-1">
+                      <Sparkles className="w-3 h-3" />
+                      {alumni.is_mentor_available ? 'Mentorship Open' : 'Alumni Member'}
+                    </span>
+                    <span className="text-neutral-400 font-medium">
+                      {alumni.graduation_year ? `Class of '${String(alumni.graduation_year).slice(-2)}` : 'Verified alumni'}
+                    </span>
+                  </div>
+                </Link>
+              </motion.div>
+            )}
 
-            {/* Card 4: Professional Connection Indicator (Middle Left) */}
-            <motion.div
-              initial={{ opacity: 0, x: -16 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.6, delay: 0.5 }}
-              className="hidden sm:flex absolute top-[54%] -left-2 -translate-y-1/2 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-full border border-[#EAEAEA] shadow-md items-center gap-2 text-xs font-semibold text-[#111111] z-30"
-            >
-              <CheckCircle2 className="w-4 h-4 text-[#7865F5]" />
-              <span>34K+ Alumni-Student Connections</span>
-            </motion.div>
+            {/* Card 2: Upcoming event from the calendar */}
+            {event && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.6, delay: 0.3 }}
+                whileHover={{ scale: 1.02, transition: { duration: 0.2 } }}
+                className="relative w-72 sm:w-80 bg-white rounded-3xl overflow-hidden shadow-2xl border border-[#EAEAEA] z-10"
+              >
+                <Link to={`/events/${event.id}`} className="block">
+                  <div className="relative h-36 w-full">
+                    <img
+                      src={event.banner_url}
+                      alt={event.title}
+                      width="800"
+                      height="360"
+                      fetchPriority="high"
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
+                    <span className="absolute top-3 left-3 bg-white/95 backdrop-blur-md text-[#111111] font-bold text-[10px] px-2.5 py-1 rounded-full uppercase tracking-wider">
+                      {event.category}
+                    </span>
+                    <div className="absolute bottom-2.5 left-3 text-white text-xs font-semibold flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-neutral-300" />
+                      <span>
+                        {formatDate(event.event_date)} • {event.start_time.slice(0, 5)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-4">
+                    <h5 className="font-bold text-[#111111] text-sm line-clamp-1">{event.title}</h5>
+                    <p className="text-xs text-[#929292] mt-1 line-clamp-1">
+                      By {event.organizer?.full_name || 'Campus organizer'} •{' '}
+                      {event.current_participants} registered
+                    </p>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-neutral-400 line-clamp-1">
+                        {event.location}
+                      </span>
+                      <span className="text-xs font-bold text-[#16A36A] bg-emerald-50 px-2.5 py-1 rounded-full shrink-0">
+                        {Math.max(0, event.max_participants - event.current_participants)} seats left
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              </motion.div>
+            )}
+
+            {/* Card 3: Career opportunity from the job board */}
+            {job && (
+              <motion.div
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.4 }}
+                whileHover={{ y: -6, transition: { duration: 0.2 } }}
+                className="absolute bottom-3 right-3 sm:right-6 w-72 sm:w-80 max-w-[calc(100%-1.5rem)] bg-white rounded-3xl p-4 shadow-xl border border-[#EAEAEA] z-20"
+              >
+                <Link to="/careers" className="block">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <img
+                        src={job.company.logo_url}
+                        alt={job.company.name}
+                        width="40"
+                        height="40"
+                        className="h-10 w-10 shrink-0 rounded-xl object-cover border border-neutral-100"
+                      />
+                      <div className="min-w-0">
+                        <h5
+                          title={job.title}
+                          className="line-clamp-2 font-bold leading-tight text-[#111111] text-xs sm:text-sm"
+                        >
+                          {job.title}
+                        </h5>
+                        <p
+                          title={`${job.company.name} • ${job.location}`}
+                          className="truncate text-[11px] text-[#929292]"
+                        >
+                          {job.company.name} • {job.location}
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-neutral-400" aria-hidden="true" />
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-neutral-100 pt-2.5 text-[11px]">
+                    <span
+                      title={job.salary_range || undefined}
+                      className="min-w-0 truncate font-semibold text-neutral-800"
+                    >
+                      {formatCompactSalary(job.salary_range)}
+                    </span>
+                    <span className="shrink-0 rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                      {job.employment_type}
+                    </span>
+                  </div>
+                </Link>
+              </motion.div>
+            )}
+
+            {/* Card 4: Connection indicator */}
+            {connectionCount > 0 && (
+              <motion.div
+                initial={{ opacity: 0, x: -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.6, delay: 0.5 }}
+                className="hidden sm:flex absolute top-[54%] -left-2 -translate-y-1/2 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-full border border-[#EAEAEA] shadow-md items-center gap-2 text-xs font-semibold text-[#111111] z-30"
+              >
+                <CheckCircle2 className="w-4 h-4 text-[#7865F5]" />
+                <span>{connectionCount.toLocaleString()} Campus Connections</span>
+              </motion.div>
+            )}
           </div>
         </div>
       </div>

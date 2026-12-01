@@ -113,6 +113,26 @@ export function hasAnyRole(role: UserRole | undefined | null, allowedRoles: User
   return allowedRoles.includes(role);
 }
 
+const ROLE_RETURN_PREFIXES: Record<UserRole, string[]> = {
+  ADMIN: ['/admin'],
+  LECTURER: ['/dashboard/lecturer'],
+  ALUMNI: ['/dashboard/alumni'],
+  STUDENT: ['/dashboard/student']
+};
+
+const SHARED_RETURN_ROUTES = ['/dashboard', '/settings', '/announcements'];
+
+export function isReturnRouteAllowed(path: string, role: UserRole | undefined | null): boolean {
+  if (!role) return false;
+
+  const normalized = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  if (SHARED_RETURN_ROUTES.includes(normalized)) return true;
+
+  return ROLE_RETURN_PREFIXES[role].some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`)
+  );
+}
+
 export function canEditEvent(user: Profile | null, event: EventItem): boolean {
   if (!user) return false;
   if (hasPermission(user.role, 'events.update.any')) return true;

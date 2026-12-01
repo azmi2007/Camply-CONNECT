@@ -43,7 +43,7 @@ export const CalendarPage: React.FC = () => {
   const { user } = useAuthStore();
   const requireAuthentication = useRequireAuthentication();
 
-  const todayDate = useMemo(() => new Date(2026, 10, 26), []);
+  const todayDate = useMemo(() => new Date(), []);
   const [cursorDate, setCursorDate] = useState(todayDate);
   const [view, setView] = useState<CalendarView>('month');
   const [isCreateOpen, setIsCreateOpen] = useState(false);

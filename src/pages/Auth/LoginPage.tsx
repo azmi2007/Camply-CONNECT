@@ -1,20 +1,29 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { LoginForm } from '../../features/auth/login/LoginForm';
-import { getDefaultDashboardRoute } from '../../features/permissions/permissions';
+import {
+  getDefaultDashboardRoute,
+  isReturnRouteAllowed
+} from '../../features/permissions/permissions';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
+
+const getReturnTo = (state: unknown): string | null => {
+  if (!state || typeof state !== 'object') return null;
+  const from = (state as { from?: unknown }).from;
+  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : null;
+};
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { loginWithCredentials } = useAuthStore();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const returnTo = getReturnTo(location.state);
 
   const handleLogin = async (identifier: string, password: string) => {
     setError(null);
-    setSuccessMessage(null);
     setIsLoading(true);
 
     try {
@@ -25,9 +34,11 @@ export const LoginPage: React.FC = () => {
         return;
       }
 
-      const authenticatedUser = result.user;
-      setSuccessMessage(`Signed in as ${authenticatedUser.full_name}. Redirecting to your dashboard...`);
-      window.setTimeout(() => navigate(getDefaultDashboardRoute(authenticatedUser.role), { replace: true }), 400);
+      const target =
+        returnTo && isReturnRouteAllowed(returnTo, result.user.role)
+          ? returnTo
+          : getDefaultDashboardRoute(result.user.role);
+      navigate(target, { replace: true });
     } finally {
       setIsLoading(false);
     }
@@ -66,15 +77,14 @@ export const LoginPage: React.FC = () => {
               </h2>
               <p className="mt-2 text-sm leading-6 text-[#6B6B6B] dark:text-[#A0A0A0]">
                 {isSupabaseConfigured
-                  ? 'Use the university email registered with your CAMPLY account.'
-                  : 'Use your registered account ID or university email.'}
+                  ? 'Use your role email: @student.com, @alumni.com, @lecture.com, or @admin.com.'
+                  : 'Use the demo email assigned to your role.'}
               </p>
             </div>
 
             <LoginForm
               isLoading={isLoading}
               error={error}
-              successMessage={successMessage}
               onSubmit={handleLogin}
             />
 

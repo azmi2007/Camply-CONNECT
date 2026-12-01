@@ -1,102 +1,416 @@
 /**
- * Supabase contract for the tables consumed by the frontend.
- * Regenerate this file with `supabase gen types typescript` when the live
- * project is provisioned; keeping this focused contract protects the client
- * while the application is still mock-first.
+ * Hand-written Supabase contract matching both migrations. Regenerate with
+ * `supabase gen types typescript` once the live schema is stable.
  */
+type Table<Row, Insert> = {
+  Row: Row;
+  Insert: Insert;
+  Update: Partial<Insert>;
+  Relationships: [];
+};
+
 export type Database = {
   public: {
     Tables: {
-      profiles: {
-        Row: {
-          achievement: string | null;
-          activity_indicator: string | null;
+      universities: Table<
+        {
+          id: string;
+          name: string;
+          short_name: string | null;
+          logo_url: string | null;
+          city: string | null;
+          website: string | null;
+          created_at: string | null;
+        },
+        {
+          id?: string;
+          name: string;
+          short_name?: string | null;
+          logo_url?: string | null;
+          city?: string | null;
+          website?: string | null;
+        }
+      >;
+      faculties: Table<
+        {
+          id: string;
+          university_id: string | null;
+          name: string;
+          code: string | null;
+          short_name: string | null;
+          category_key: string | null;
+          description: string | null;
+          accent_color: string | null;
+          featured_communities: string[] | null;
+          display_order: number | null;
+        },
+        {
+          id?: string;
+          university_id?: string | null;
+          name: string;
+          code?: string | null;
+          short_name?: string | null;
+          category_key?: string | null;
+          description?: string | null;
+          accent_color?: string | null;
+          featured_communities?: string[] | null;
+          display_order?: number | null;
+        }
+      >;
+      departments: Table<
+        { id: string; faculty_id: string | null; name: string },
+        { id?: string; faculty_id?: string | null; name: string }
+      >;
+      profiles: Table<
+        {
+          id: string;
           auth_user_id: string | null;
+          full_name: string;
+          email: string;
+          role: Database['public']['Enums']['user_role'];
           avatar_url: string | null;
           bio: string | null;
-          cover_url: string | null;
-          created_at: string | null;
+          headline: string | null;
+          university: string | null;
+          faculty: string | null;
+          major: string | null;
+          student_id: string | null;
+          enrollment_year: number | null;
+          expected_graduation_year: number | null;
+          graduation_year: number | null;
           current_company: string | null;
           current_position: string | null;
           department: string | null;
-          email: string;
-          enrollment_year: number | null;
-          expected_graduation_year: number | null;
-          faculty: string | null;
-          full_name: string;
+          lecturer_id: string | null;
+          is_mentor_available: boolean | null;
+          mentor_expertise: string[] | null;
+          skills: string[] | null;
+          linkedin_url: string | null;
           github_url: string | null;
-          graduation_year: number | null;
-          headline: string | null;
-          id: string;
+          portfolio_url: string | null;
+          cover_url: string | null;
+          location: string | null;
           industry: string | null;
           interests: string[] | null;
           is_innovator: boolean | null;
-          is_mentor_available: boolean | null;
-          lecturer_id: string | null;
-          linkedin_url: string | null;
-          location: string | null;
-          major: string | null;
-          mentor_expertise: string[] | null;
-          portfolio_url: string | null;
           project_title: string | null;
+          achievement: string | null;
+          activity_indicator: string | null;
           requested_role: Database['public']['Enums']['user_role'];
-          role: Database['public']['Enums']['user_role'];
-          skills: string[] | null;
-          student_id: string | null;
-          university: string | null;
-          updated_at: string | null;
           verification_status: Database['public']['Enums']['profile_verification_status'];
-        };
-        Insert: {
-          achievement?: string | null;
-          activity_indicator?: string | null;
+          created_at: string | null;
+          updated_at: string | null;
+        },
+        {
+          id?: string;
           auth_user_id?: string | null;
+          full_name: string;
+          email: string;
+          role?: Database['public']['Enums']['user_role'];
           avatar_url?: string | null;
           bio?: string | null;
-          cover_url?: string | null;
+          headline?: string | null;
+          university?: string | null;
+          faculty?: string | null;
+          major?: string | null;
+          student_id?: string | null;
+          enrollment_year?: number | null;
+          expected_graduation_year?: number | null;
+          graduation_year?: number | null;
           current_company?: string | null;
           current_position?: string | null;
           department?: string | null;
-          email: string;
-          enrollment_year?: number | null;
-          expected_graduation_year?: number | null;
-          faculty?: string | null;
-          full_name: string;
+          lecturer_id?: string | null;
+          is_mentor_available?: boolean | null;
+          mentor_expertise?: string[] | null;
+          skills?: string[] | null;
+          linkedin_url?: string | null;
           github_url?: string | null;
-          graduation_year?: number | null;
-          headline?: string | null;
-          id?: string;
+          portfolio_url?: string | null;
+          cover_url?: string | null;
+          location?: string | null;
           industry?: string | null;
           interests?: string[] | null;
           is_innovator?: boolean | null;
-          is_mentor_available?: boolean | null;
-          lecturer_id?: string | null;
-          linkedin_url?: string | null;
-          location?: string | null;
-          major?: string | null;
-          mentor_expertise?: string[] | null;
-          portfolio_url?: string | null;
           project_title?: string | null;
+          achievement?: string | null;
+          activity_indicator?: string | null;
           requested_role?: Database['public']['Enums']['user_role'];
-          role?: Database['public']['Enums']['user_role'];
-          skills?: string[] | null;
-          student_id?: string | null;
-          university?: string | null;
           verification_status?: Database['public']['Enums']['profile_verification_status'];
-        };
-        Update: Partial<Database['public']['Tables']['profiles']['Insert']>;
-        Relationships: [];
-      };
+        }
+      >;
+      connections: Table<
+        { id: string; user_id: string | null; connected_user_id: string | null; created_at: string | null },
+        { id?: string; user_id?: string | null; connected_user_id?: string | null }
+      >;
+      connection_requests: Table<
+        {
+          id: string;
+          sender_id: string | null;
+          receiver_id: string | null;
+          status: string;
+          note: string | null;
+          created_at: string | null;
+          updated_at: string | null;
+        },
+        {
+          id?: string;
+          sender_id: string | null;
+          receiver_id: string | null;
+          status?: string;
+          note?: string | null;
+        }
+      >;
+      companies: Table<
+        {
+          id: string;
+          name: string;
+          logo_url: string | null;
+          industry: string | null;
+          location: string | null;
+          website: string | null;
+          description: string | null;
+          verified: boolean | null;
+          created_at: string | null;
+        },
+        {
+          id?: string;
+          name: string;
+          logo_url?: string | null;
+          industry?: string | null;
+          location?: string | null;
+          website?: string | null;
+          description?: string | null;
+          verified?: boolean | null;
+        }
+      >;
+      events: Table<
+        {
+          id: string;
+          organizer_id: string | null;
+          title: string;
+          description: string;
+          banner_url: string | null;
+          category: Database['public']['Enums']['event_category'];
+          event_date: string;
+          start_time: string;
+          end_time: string;
+          location: string;
+          is_online: boolean | null;
+          online_link: string | null;
+          registration_deadline: string | null;
+          max_participants: number | null;
+          current_participants: number | null;
+          status: string;
+          tags: string[] | null;
+          faculty: string | null;
+          agenda: string[] | null;
+          is_featured: boolean | null;
+          created_at: string | null;
+          updated_at: string | null;
+        },
+        {
+          id?: string;
+          organizer_id: string | null;
+          title: string;
+          description: string;
+          banner_url?: string | null;
+          category?: Database['public']['Enums']['event_category'];
+          event_date: string;
+          start_time: string;
+          end_time: string;
+          location: string;
+          is_online?: boolean | null;
+          online_link?: string | null;
+          registration_deadline?: string | null;
+          max_participants?: number | null;
+          current_participants?: number | null;
+          status?: string;
+          tags?: string[] | null;
+          faculty?: string | null;
+          agenda?: string[] | null;
+          is_featured?: boolean | null;
+        }
+      >;
+      event_registrations: Table<
+        {
+          id: string;
+          event_id: string | null;
+          user_id: string | null;
+          registration_date: string | null;
+          status: string;
+          notes: string | null;
+        },
+        { id?: string; event_id: string | null; user_id: string | null; status?: string; notes?: string | null }
+      >;
+      job_vacancies: Table<
+        {
+          id: string;
+          company_id: string | null;
+          poster_id: string | null;
+          title: string;
+          description: string;
+          requirements: string[] | null;
+          location: string;
+          employment_type: Database['public']['Enums']['job_type'];
+          salary_range: string | null;
+          deadline: string | null;
+          application_url: string | null;
+          status: string;
+          work_mode: string | null;
+          faculty: string | null;
+          created_at: string | null;
+          updated_at: string | null;
+        },
+        {
+          id?: string;
+          company_id: string | null;
+          poster_id?: string | null;
+          title: string;
+          description: string;
+          requirements?: string[] | null;
+          location: string;
+          employment_type?: Database['public']['Enums']['job_type'];
+          salary_range?: string | null;
+          deadline?: string | null;
+          application_url?: string | null;
+          status?: string;
+          work_mode?: string | null;
+          faculty?: string | null;
+        }
+      >;
+      job_applications: Table<
+        {
+          id: string;
+          job_id: string | null;
+          applicant_id: string | null;
+          resume_url: string | null;
+          cover_note: string | null;
+          status: string;
+          applied_at: string | null;
+        },
+        {
+          id?: string;
+          job_id: string | null;
+          applicant_id: string | null;
+          resume_url?: string | null;
+          cover_note?: string | null;
+          status?: string;
+        }
+      >;
+      saved_jobs: Table<
+        { id: string; user_id: string | null; job_id: string | null; created_at: string | null },
+        { id?: string; user_id: string | null; job_id: string | null }
+      >;
+      saved_events: Table<
+        { id: string; user_id: string | null; event_id: string | null; created_at: string | null },
+        { id?: string; user_id: string | null; event_id: string | null }
+      >;
+      mentorship_requests: Table<
+        {
+          id: string;
+          student_id: string | null;
+          mentor_id: string | null;
+          topic: string;
+          message: string;
+          preferred_schedule: string | null;
+          status: string;
+          created_at: string | null;
+          updated_at: string | null;
+        },
+        {
+          id?: string;
+          student_id: string | null;
+          mentor_id: string | null;
+          topic: string;
+          message: string;
+          preferred_schedule?: string | null;
+          status?: string;
+        }
+      >;
+      notifications: Table<
+        {
+          id: string;
+          user_id: string | null;
+          title: string;
+          message: string;
+          type: string;
+          link: string | null;
+          is_read: boolean | null;
+          created_at: string | null;
+        },
+        {
+          id?: string;
+          user_id: string | null;
+          title: string;
+          message: string;
+          type: string;
+          link?: string | null;
+          is_read?: boolean | null;
+        }
+      >;
+      reports: Table<
+        {
+          id: string;
+          reporter_id: string | null;
+          target_type: string;
+          target_id: string;
+          reason: string;
+          status: string;
+          created_at: string | null;
+        },
+        {
+          id?: string;
+          reporter_id?: string | null;
+          target_type: string;
+          target_id: string;
+          reason: string;
+          status?: string;
+        }
+      >;
+      follows: Table<
+        { id: string; follower_id: string | null; following_id: string | null; created_at: string | null },
+        { id?: string; follower_id: string | null; following_id: string | null }
+      >;
+      messages: Table<
+        {
+          id: string;
+          sender_id: string | null;
+          recipient_id: string | null;
+          body: string;
+          is_read: boolean | null;
+          created_at: string | null;
+        },
+        { id?: string; sender_id: string | null; recipient_id: string | null; body: string }
+      >;
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
     Enums: {
       profile_verification_status: 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
       user_role: 'STUDENT' | 'ALUMNI' | 'LECTURER' | 'ADMIN';
+      event_category:
+        | 'Academic'
+        | 'Workshop'
+        | 'Seminar'
+        | 'Webinar'
+        | 'Networking'
+        | 'Career Fair'
+        | 'Campus Gathering'
+        | 'Competition';
+      job_type: 'Internship' | 'Full-time' | 'Part-time' | 'Freelance' | 'Remote';
     };
     CompositeTypes: Record<string, never>;
   };
 };
 
+export type FacultyRow = Database['public']['Tables']['faculties']['Row'];
+export type DepartmentRow = Database['public']['Tables']['departments']['Row'];
 export type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 export type ProfileInsert = Database['public']['Tables']['profiles']['Insert'];
+export type EventRow = Database['public']['Tables']['events']['Row'];
+export type JobRow = Database['public']['Tables']['job_vacancies']['Row'];
+export type CompanyRow = Database['public']['Tables']['companies']['Row'];
+export type MentorshipRow = Database['public']['Tables']['mentorship_requests']['Row'];
+export type NotificationRow = Database['public']['Tables']['notifications']['Row'];
+export type ConnectionRequestRow = Database['public']['Tables']['connection_requests']['Row'];

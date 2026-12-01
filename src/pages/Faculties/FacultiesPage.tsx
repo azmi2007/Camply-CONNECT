@@ -10,7 +10,6 @@ import {
   ArrowRight,
   Layers
 } from 'lucide-react';
-import { FACULTIES_DATA } from '../../data/mockData';
 import { useCommunityStore } from '../../store/useCommunityStore';
 import { useEventStore } from '../../store/useEventStore';
 import { useCareerStore } from '../../store/useCareerStore';
@@ -22,11 +21,11 @@ import { JobCard } from '../../components/cards/JobCard';
 export const FacultiesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { members } = useCommunityStore();
+  const { members, faculties } = useCommunityStore();
   const { events } = useEventStore();
   const { jobs } = useCareerStore();
 
-  const initialCat = searchParams.get('selected') || FACULTIES_DATA[0].category_key;
+  const initialCat = searchParams.get('selected') || faculties[0].category_key;
   const [selectedKey, setSelectedKey] = useState(initialCat);
 
   useEffect(() => {
@@ -34,17 +33,39 @@ export const FacultiesPage: React.FC = () => {
     if (param) setSelectedKey(param);
   }, [searchParams]);
 
-  const activeFaculty = useMemo(() => {
-    return (
-      FACULTIES_DATA.find((f) => f.category_key === selectedKey) || FACULTIES_DATA[0]
-    );
-  }, [selectedKey]);
+  const baseFaculty = useMemo(
+    () => faculties.find((f) => f.category_key === selectedKey) ?? faculties[0],
+    [faculties, selectedKey]
+  );
+
+  const facultyStats = useMemo(() => {
+    const byCategory = new Map<
+      string,
+      { member_count: number; alumni_count: number; career_count: number }
+    >();
+    faculties.forEach((faculty) => {
+      const key = faculty.category_key.toLowerCase();
+      const people = members.filter((member) => member.faculty?.toLowerCase() === key);
+      const openings = jobs.filter((job) => job.faculty?.toLowerCase() === key);
+      byCategory.set(faculty.category_key, {
+        member_count: people.length,
+        alumni_count: people.filter((member) => member.role === 'ALUMNI').length,
+        career_count: openings.length
+      });
+    });
+    return byCategory;
+  }, [faculties, members, jobs]);
+
+  const activeFaculty = useMemo(
+    () => ({ ...baseFaculty, ...(facultyStats.get(baseFaculty.category_key) ?? {}) }),
+    [baseFaculty, facultyStats]
+  );
 
   const facultyMembers = useMemo(() => {
     return members.filter(
-      (m) => m.faculty?.toLowerCase() === activeFaculty.category_key.toLowerCase()
+      (m) => m.faculty?.toLowerCase() === baseFaculty.category_key.toLowerCase()
     );
-  }, [members, activeFaculty]);
+  }, [members, baseFaculty]);
 
   const facultyAlumni = useMemo(() => {
     return facultyMembers.filter((m) => m.role === 'ALUMNI');
@@ -52,15 +73,15 @@ export const FacultiesPage: React.FC = () => {
 
   const facultyEvents = useMemo(() => {
     return events.filter(
-      (e) => e.faculty?.toLowerCase() === activeFaculty.category_key.toLowerCase()
+      (e) => e.faculty?.toLowerCase() === baseFaculty.category_key.toLowerCase()
     );
-  }, [events, activeFaculty]);
+  }, [events, baseFaculty]);
 
   const facultyJobs = useMemo(() => {
     return jobs.filter(
-      (j) => j.faculty?.toLowerCase() === activeFaculty.category_key.toLowerCase()
+      (j) => j.faculty?.toLowerCase() === baseFaculty.category_key.toLowerCase()
     );
-  }, [jobs, activeFaculty]);
+  }, [jobs, baseFaculty]);
 
   const handleSelectFaculty = (categoryKey: string) => {
     setSelectedKey(categoryKey);
@@ -95,7 +116,7 @@ export const FacultiesPage: React.FC = () => {
 
       {/* Faculty Selector Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
-        {FACULTIES_DATA.map((fac) => {
+        {faculties.map((fac) => {
           const isActive = fac.category_key === activeFaculty.category_key;
           return (
             <button
@@ -139,13 +160,14 @@ export const FacultiesPage: React.FC = () => {
                 }`}
               >
                 <span className="flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5" /> {fac.member_count.toLocaleString()}
+                  <Users className="w-3.5 h-3.5" />{' '}
+                  {(facultyStats.get(fac.category_key)?.member_count ?? 0).toLocaleString()}
                 </span>
                 <span className="flex items-center gap-1">
-                  <Award className="w-3.5 h-3.5" /> {fac.alumni_count} alumni
+                  <Award className="w-3.5 h-3.5" /> {facultyStats.get(fac.category_key)?.alumni_count ?? 0} alumni
                 </span>
                 <span className="flex items-center gap-1">
-                  <Briefcase className="w-3.5 h-3.5" /> {fac.career_count} jobs
+                  <Briefcase className="w-3.5 h-3.5" /> {facultyStats.get(fac.category_key)?.career_count ?? 0} jobs
                 </span>
               </div>
             </button>

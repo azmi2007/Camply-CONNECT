@@ -1,6 +1,17 @@
 import { create } from 'zustand';
-import { Profile, NotificationItem } from '../types';
+import { FacultyInfo, Profile, NotificationItem } from '../types';
+import { FACULTIES_DATA } from '../data/mockData';
 import { createMockMembers, createMockNotifications } from '../data/mockState';
+import { isSupabaseConfigured } from '../lib/supabase/client';
+import {
+  acceptConnection as acceptConnectionRemote,
+  fetchCommunity,
+  markAllNotificationsRead as markAllNotificationsReadRemote,
+  markNotificationRead as markNotificationReadRemote,
+  sendConnectionRequest as sendConnectionRequestRemote,
+  sendMessage as sendMessageRemote,
+  toggleFollow as toggleFollowRemote
+} from '../lib/supabase/api';
 import { useAuthStore } from './useAuthStore';
 
 export interface DirectMessage {
@@ -14,6 +25,7 @@ const getCurrentUserId = () => useAuthStore.getState().user?.id;
 
 interface CommunityState {
   members: Profile[];
+  faculties: FacultyInfo[];
   sentRequestIds: string[];
   connectedIds: string[];
   followingIds: string[];
@@ -22,19 +34,21 @@ interface CommunityState {
   searchQuery: string;
   selectedFaculty: string;
   selectedRole: string;
-  sendConnectionRequest: (targetMemberId: string) => void;
-  acceptConnection: (targetMemberId: string) => void;
-  toggleFollow: (targetMemberId: string) => void;
-  sendMessageToMember: (recipientId: string, text: string) => void;
-  markNotificationRead: (notifId: string) => void;
-  markAllNotificationsRead: () => void;
+  loadCommunity: () => Promise<void>;
+  sendConnectionRequest: (targetMemberId: string) => Promise<void>;
+  acceptConnection: (targetMemberId: string) => Promise<void>;
+  toggleFollow: (targetMemberId: string) => Promise<void>;
+  sendMessageToMember: (recipientId: string, text: string) => Promise<void>;
+  markNotificationRead: (notifId: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   setSelectedFaculty: (faculty: string) => void;
   setSelectedRole: (role: string) => void;
 }
 
-export const useCommunityStore = create<CommunityState>((set) => ({
+export const useCommunityStore = create<CommunityState>((set, get) => ({
   members: createMockMembers(),
+  faculties: FACULTIES_DATA,
   sentRequestIds: [],
   connectedIds: ['user-alumni-01'], // Sarah is connected initially
   followingIds: ['user-alumni-01', 'user-lecturer-01'],
@@ -44,67 +58,126 @@ export const useCommunityStore = create<CommunityState>((set) => ({
   selectedFaculty: 'All',
   selectedRole: 'All',
 
-  sendConnectionRequest: (targetMemberId: string) => {
+  loadCommunity: async () => {
+    if (!isSupabaseConfigured) return;
+    try {
+      const snapshot = await fetchCommunity(getCurrentUserId());
+      set({
+        members: snapshot.members,
+        faculties: snapshot.faculties.length > 0 ? snapshot.faculties : get().faculties,
+        sentRequestIds: snapshot.sentRequestIds,
+        connectedIds: snapshot.connectedIds,
+        followingIds: snapshot.followingIds,
+        messages: snapshot.messages,
+        notifications: snapshot.notifications
+      });
+    } catch (error) {
+      console.error('Unable to load community data:', error);
+    }
+  },
+
+  sendConnectionRequest: async (targetMemberId) => {
     if (!useAuthStore.getState().isAuthenticated) return;
-    set((state) => {
-      const currentUserId = getCurrentUserId();
-      if (currentUserId && targetMemberId === currentUserId) return state;
-      if (state.sentRequestIds.includes(targetMemberId) || state.connectedIds.includes(targetMemberId)) {
-        return state;
+    const currentUserId = getCurrentUserId();
+    if (currentUserId && targetMemberId === currentUserId) return;
+    const state = get();
+    if (
+      state.sentRequestIds.includes(targetMemberId) ||
+      state.connectedIds.includes(targetMemberId)
+    ) {
+      return;
+    }
+
+    if (isSupabaseConfigured && currentUserId) {
+      try {
+        await sendConnectionRequestRemote(currentUserId, targetMemberId);
+      } catch (error) {
+        console.error('Unable to send the connection request:', error);
+        return;
       }
-      return {
-        sentRequestIds: [...state.sentRequestIds, targetMemberId]
-      };
-    });
+    }
+
+    set((current) => ({ sentRequestIds: [...current.sentRequestIds, targetMemberId] }));
   },
 
-  acceptConnection: (targetMemberId: string) => {
+  acceptConnection: async (targetMemberId) => {
     if (!useAuthStore.getState().isAuthenticated) return;
-    set((state) => {
-      const currentUserId = getCurrentUserId();
-      if (currentUserId && targetMemberId === currentUserId) return state;
-      return {
-        connectedIds: state.connectedIds.includes(targetMemberId)
-          ? state.connectedIds
-          : [...state.connectedIds, targetMemberId],
-        sentRequestIds: state.sentRequestIds.filter((id) => id !== targetMemberId)
-      };
-    });
+    const currentUserId = getCurrentUserId();
+    if (currentUserId && targetMemberId === currentUserId) return;
+
+    if (isSupabaseConfigured && currentUserId) {
+      try {
+        await acceptConnectionRemote(currentUserId, targetMemberId);
+      } catch (error) {
+        console.error('Unable to accept the connection request:', error);
+        return;
+      }
+    }
+
+    set((state) => ({
+      connectedIds: state.connectedIds.includes(targetMemberId)
+        ? state.connectedIds
+        : [...state.connectedIds, targetMemberId],
+      sentRequestIds: state.sentRequestIds.filter((id) => id !== targetMemberId)
+    }));
   },
 
-  toggleFollow: (targetMemberId: string) => {
+  toggleFollow: async (targetMemberId) => {
     if (!useAuthStore.getState().isAuthenticated) return;
-    set((state) => {
-      const currentUserId = getCurrentUserId();
-      if (currentUserId && targetMemberId === currentUserId) return state;
-      return {
-        followingIds: state.followingIds.includes(targetMemberId)
-          ? state.followingIds.filter((id) => id !== targetMemberId)
-          : [...state.followingIds, targetMemberId]
-      };
-    });
+    const currentUserId = getCurrentUserId();
+    if (currentUserId && targetMemberId === currentUserId) return;
+    const isFollowing = get().followingIds.includes(targetMemberId);
+
+    if (isSupabaseConfigured && currentUserId) {
+      try {
+        await toggleFollowRemote(currentUserId, targetMemberId, isFollowing);
+      } catch (error) {
+        console.error('Unable to update the follow state:', error);
+        return;
+      }
+    }
+
+    set((state) => ({
+      followingIds: state.followingIds.includes(targetMemberId)
+        ? state.followingIds.filter((id) => id !== targetMemberId)
+        : [...state.followingIds, targetMemberId]
+    }));
   },
 
-  sendMessageToMember: (recipientId: string, text: string) => {
+  sendMessageToMember: async (recipientId, text) => {
     if (!useAuthStore.getState().isAuthenticated) return;
-    set((state) => {
-      const currentUserId = getCurrentUserId();
-      if (currentUserId && recipientId === currentUserId) return state;
-      return {
-        messages: [
-          {
-            id: `msg-${Date.now()}`,
-            recipientId,
-            text,
-            sentAt: 'Just now'
-          },
-          ...state.messages
-        ]
-      };
-    });
+    const currentUserId = getCurrentUserId();
+    if (currentUserId && recipientId === currentUserId) return;
+
+    let message: DirectMessage = {
+      id: `msg-${Date.now()}`,
+      recipientId,
+      text,
+      sentAt: 'Just now'
+    };
+
+    if (isSupabaseConfigured && currentUserId) {
+      try {
+        message = await sendMessageRemote(currentUserId, recipientId, text);
+      } catch (error) {
+        console.error('Unable to send the message:', error);
+        return;
+      }
+    }
+
+    set((state) => ({ messages: [message, ...state.messages] }));
   },
 
-  markNotificationRead: (notifId: string) => {
+  markNotificationRead: async (notifId) => {
+    const currentUserId = getCurrentUserId();
+    if (isSupabaseConfigured && currentUserId) {
+      try {
+        await markNotificationReadRemote(notifId, currentUserId);
+      } catch (error) {
+        console.error('Unable to mark the notification as read:', error);
+        return;
+      }
+    }
     set((state) => ({
       notifications: state.notifications.map((n) =>
         n.id === notifId ? { ...n, is_read: true } : n
@@ -112,7 +185,16 @@ export const useCommunityStore = create<CommunityState>((set) => ({
     }));
   },
 
-  markAllNotificationsRead: () => {
+  markAllNotificationsRead: async () => {
+    const currentUserId = getCurrentUserId();
+    if (isSupabaseConfigured && currentUserId) {
+      try {
+        await markAllNotificationsReadRemote(currentUserId);
+      } catch (error) {
+        console.error('Unable to mark notifications as read:', error);
+        return;
+      }
+    }
     set((state) => ({
       notifications: state.notifications.map((n) => ({ ...n, is_read: true }))
     }));

@@ -5,6 +5,7 @@ import { JobType } from '../../types';
 import { useCareerStore } from '../../store/useCareerStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useRequireAuthentication } from '../../features/auth/useRequireAuthentication';
+import { dateInputDaysFromToday } from '../../lib/utils';
 import confetti from 'canvas-confetti';
 
 interface PostJobModalProps {
@@ -24,7 +25,7 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({ isOpen, onClose }) =
   const [employmentType, setEmploymentType] = useState<JobType>('Internship');
   const [location, setLocation] = useState('Remote / Jakarta');
   const [salaryRange, setSalaryRange] = useState('IDR 8,000,000 - 11,000,000 / mo');
-  const [deadline, setDeadline] = useState('2026-12-31');
+  const [deadline, setDeadline] = useState(() => dateInputDaysFromToday(30));
   const [applicationUrl, setApplicationUrl] = useState('https://careers.acmetech.com');
   const [description, setDescription] = useState('');
   const [requirements, setRequirements] = useState('React, TypeScript, Git, Problem Solving');

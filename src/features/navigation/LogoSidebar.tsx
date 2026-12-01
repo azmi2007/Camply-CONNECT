@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
@@ -64,6 +64,7 @@ interface LogoSidebarProps {
 
 export const LogoSidebar: React.FC<LogoSidebarProps> = ({ isOpen, onClose }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuthStore();
   const role = user?.role;
 
@@ -288,6 +289,7 @@ export const LogoSidebar: React.FC<LogoSidebarProps> = ({ isOpen, onClose }) => 
                     onClick={() => {
                       logout();
                       onClose();
+                      navigate('/login');
                     }}
                     title="Sign Out"
                     aria-label="Sign Out"
