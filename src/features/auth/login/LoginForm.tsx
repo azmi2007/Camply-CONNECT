@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, Lock, User, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Lock, User } from 'lucide-react';
+import { DEMO_LOGIN_ACCOUNTS } from '../authService';
+import { isSupabaseConfigured } from '../../../lib/supabase/client';
 import { Button } from '../../../components/ui/Button';
 
 interface LoginFormProps {
@@ -19,6 +21,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [selectedAccount, setSelectedAccount] = useState<string | null>(null);
+
+  const handleFillDemo = (account: (typeof DEMO_LOGIN_ACCOUNTS)[number]) => {
+    setIdentifier(account.identifier);
+    setPassword(account.password);
+    setSelectedAccount(account.role);
+  };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -26,68 +35,74 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="space-y-5">
       {error && (
-        <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
-          <AlertCircle aria-hidden="true" className="w-4 h-4 shrink-0" />
+        <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm leading-5 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+          <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {successMessage && (
-        <div role="status" className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
-          <CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" />
+        <div role="status" className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm leading-5 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+          <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{successMessage}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label htmlFor="login-identifier" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
-            Email atau ID Institusi
+          <label htmlFor="login-identifier" className="mb-2 block text-sm font-medium text-[#242424] dark:text-[#E4E4E4]">
+            ID akun atau email institusi
           </label>
           <div className="relative">
-            <User aria-hidden="true" className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
             <input
               id="login-identifier"
               type="text"
               required
               autoComplete="username"
               value={identifier}
-              onChange={(event) => setIdentifier(event.target.value)}
-              placeholder="Email, NIM, NIDN, atau NIP"
-              className="w-full text-sm pl-10 pr-4 py-2.5 rounded-xl border border-[#EAEAEA] dark:border-[#2C2F38] focus:outline-none focus:border-[#7865F5]"
+              onChange={(event) => {
+                setIdentifier(event.target.value);
+                setSelectedAccount(null);
+              }}
+              placeholder="Email, NIM, ID alumni, NIDN, atau NIP"
+              className="w-full rounded-xl border border-[#DCDCDC] bg-white py-3 pl-10 pr-4 text-sm text-[#111111] outline-none transition-colors placeholder:text-neutral-400 focus:border-[#7865F5] focus:ring-3 focus:ring-[#7865F5]/15 dark:border-[#3A3D47] dark:bg-[#20232B] dark:text-[#F5F5F5]"
             />
           </div>
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="login-password" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+          <div className="mb-2 flex items-center justify-between gap-4">
+            <label htmlFor="login-password" className="block text-sm font-medium text-[#242424] dark:text-[#E4E4E4]">
               Kata sandi
             </label>
-            <Link to="/forgot-password" className="text-xs text-[#6252C0] dark:text-[#A69CFF] font-semibold hover:underline">
+            <Link to="/forgot-password" className="text-sm font-medium text-[#7865F5] underline-offset-4 hover:text-[#6752EE] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7865F5]">
               Lupa kata sandi?
             </Link>
           </div>
           <div className="relative">
-            <Lock aria-hidden="true" className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
             <input
               id="login-password"
               type={showPassword ? 'text' : 'password'}
               required
               autoComplete="current-password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setSelectedAccount(null);
+              }}
               placeholder="Masukkan kata sandi"
-              className="w-full text-sm pl-10 pr-12 py-2.5 rounded-xl border border-[#EAEAEA] dark:border-[#2C2F38] focus:outline-none focus:border-[#7865F5]"
+              className="w-full rounded-xl border border-[#DCDCDC] bg-white py-3 pl-10 pr-12 text-sm text-[#111111] outline-none transition-colors placeholder:text-neutral-400 focus:border-[#7865F5] focus:ring-3 focus:ring-[#7865F5]/15 dark:border-[#3A3D47] dark:bg-[#20232B] dark:text-[#F5F5F5]"
             />
             <button
               type="button"
               onClick={() => setShowPassword((visible) => !visible)}
               aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
               aria-pressed={showPassword}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-neutral-500 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7865F5] rounded-lg dark:hover:text-white"
             >
               {showPassword
                 ? <EyeOff aria-hidden="true" className="w-4 h-4" />
@@ -96,21 +111,58 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           </div>
         </div>
 
-        <p className="text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-          Sesi masuk dikelola Supabase dan tetap tersimpan di perangkat ini sampai Anda keluar.
-        </p>
+        {isSupabaseConfigured && (
+          <p className="text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+            Sesi masuk dikelola Supabase dan tetap tersimpan di perangkat ini sampai Anda keluar.
+          </p>
+        )}
 
         <Button
-          variant="primary"
+          variant="accent"
           size="lg"
           type="submit"
           isLoading={isLoading}
-          className="mt-1 w-full"
-          icon={<ArrowRight aria-hidden="true" className="w-4 h-4" />}
+          className="mt-1 w-full rounded-xl"
         >
           Masuk
         </Button>
       </form>
+
+      {!isSupabaseConfigured && (
+        <details className="border-t border-[#EAEAEA] pt-5 dark:border-[#2C2F38]">
+          <summary className="cursor-pointer text-sm font-medium text-[#4E4E4E] marker:text-[#7865F5] dark:text-[#C9C9C9]">
+            Gunakan akun demo
+          </summary>
+          <p className="mt-2 text-xs leading-5 text-[#777777] dark:text-[#A0A0A0]">
+            Pilih salah satu peran untuk mengisi kredensial demo lokal secara otomatis.
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {DEMO_LOGIN_ACCOUNTS.map((account) => {
+              const isSelected = selectedAccount === account.role;
+
+              return (
+                <button
+                  key={account.role}
+                  type="button"
+                  onClick={() => handleFillDemo(account)}
+                  className={`rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7865F5] focus-visible:ring-offset-2 ${
+                    isSelected
+                      ? 'border-[#7865F5] bg-[#F5F3FF] dark:bg-[#282542]'
+                      : 'border-[#EAEAEA] bg-[#FAFAFA] hover:border-[#BDB4F9] hover:bg-[#F8F7FF] dark:border-[#2C2F38] dark:bg-[#20232B] dark:hover:border-[#5D5497]'
+                  }`}
+                >
+                  <span className="block text-xs font-semibold text-[#242424] dark:text-[#F5F5F5]">
+                    {account.label}
+                  </span>
+                  <span className="mt-1 block font-mono text-[10px] leading-4 text-[#777777] dark:text-[#A0A0A0]">
+                    {account.identifier}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </details>
+      )}
     </div>
   );
 };

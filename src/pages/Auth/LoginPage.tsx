@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { LoginForm } from '../../features/auth/login/LoginForm';
 import { getAuthorizedDashboardRoute } from '../../features/permissions/permissions';
-import { CheckCircle2 } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -22,11 +21,11 @@ export const LoginPage: React.FC = () => {
       const result = await loginWithCredentials(identifier, password);
 
       if (!result.success || !result.context) {
-        setError(result.error || 'Authentication failed.');
+        setError(result.error || 'Autentikasi gagal.');
         return;
       }
 
-      setSuccessMessage(`Signed in as ${result.context.user.full_name}.`);
+      setSuccessMessage(`Berhasil masuk sebagai ${result.context.user.full_name}.`);
       const { user, roles } = result.context;
       if (user.account_status !== 'ACTIVE') {
         navigate('/account-status', { replace: true });
@@ -47,93 +46,67 @@ export const LoginPage: React.FC = () => {
         navigate('/verification-status', { replace: true });
       }
     } catch (loginError) {
-      setError(loginError instanceof Error ? loginError.message : 'Unable to sign in right now.');
+      setError(loginError instanceof Error ? loginError.message : 'Tidak dapat masuk saat ini.');
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-[calc(100vh-72px)] flex items-stretch">
-      {/* Left Column: Brand Showcase */}
-      <div className="hidden lg:flex lg:w-1/2 bg-[#111111] dark:bg-[#101114] text-white p-12 flex-col justify-between relative overflow-hidden border-r border-transparent dark:border-[#2C2F38]">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[#7865F5]/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-neutral-800/40 rounded-full blur-2xl" />
+    <section className="min-h-[calc(100vh-72px)] bg-[#F6F6F5] px-4 py-8 dark:bg-[#101114] sm:px-6 sm:py-12 lg:flex lg:items-center lg:px-8">
+      <div className="mx-auto grid w-full max-w-6xl overflow-hidden rounded-2xl border border-[#EAEAEA] bg-white shadow-[0_18px_48px_-34px_rgba(17,17,17,0.38)] dark:border-[#2C2F38] dark:bg-[#181A20] lg:grid-cols-[0.88fr_1.12fr]">
+        <aside className="relative overflow-hidden border-b border-[#EAEAEA] bg-[#111111] px-7 py-8 text-white dark:border-[#2C2F38] dark:bg-[#15171D] sm:px-10 sm:py-12 lg:border-b-0 lg:border-r lg:px-12 lg:py-14">
+          <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full border border-white/10" aria-hidden="true" />
+          <div className="absolute -bottom-32 -left-20 h-64 w-64 rounded-full border border-white/10" aria-hidden="true" />
 
-        <div className="relative z-10">
-          <Link to="/" className="inline-flex items-center gap-2 mb-12">
-            <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-white">
-              <svg className="w-5 h-5 text-[#7865F5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M4 19L12 5L20 19" />
-                <circle cx="4" cy="19" r="2" fill="#7865F5" />
-                <circle cx="12" cy="5" r="2" fill="#FFFFFF" />
-                <circle cx="20" cy="19" r="2" fill="#7865F5" />
-              </svg>
+          <div className="relative flex h-full flex-col">
+            <div className="max-w-sm py-8 lg:my-auto lg:py-0">
+              <p className="mb-4 text-xs font-semibold tracking-[0.16em] text-[#B7AEFF] uppercase">Campus network</p>
+              <h1 className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
+                Semua koneksi kampus, dalam satu tempat.
+              </h1>
+              <p className="mt-5 text-sm leading-6 text-neutral-300">
+                Masuk untuk melanjutkan aktivitas, koneksi, dan peluang yang relevan dengan peran Anda di CAMPLY.
+              </p>
             </div>
-            <span className="font-extrabold text-xl tracking-tight text-white">
-              CAMPLY<span className="text-[#7865F5]">.</span>
-            </span>
-          </Link>
 
-          <div className="max-w-md">
-            <h2 className="text-4xl font-extrabold tracking-tight text-white leading-tight mb-4">
-              Your Campus. <br />
-              Your People. <br />
-              Your Future.
-            </h2>
-            <p className="text-neutral-400 text-sm leading-relaxed mb-8">
-              One account for students, alumni, lecturers, and administrators. Your assigned access is checked after sign-in.
-            </p>
-
-            <div className="space-y-3">
-              <div className="flex items-center gap-3 text-xs text-neutral-300">
-                <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-                <span><strong>Students:</strong> Discover internships, mentorship & campus events.</span>
-              </div>
-              <div className="flex items-center gap-3 text-xs text-neutral-300">
-                <CheckCircle2 className="w-4 h-4 text-purple-400 shrink-0" />
-                <span><strong>Alumni:</strong> Mentor undergraduates & publish career vacancies.</span>
-              </div>
-              <div className="flex items-center gap-3 text-xs text-neutral-300">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span><strong>Lecturers:</strong> Host academic summits & publish announcements.</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="relative z-10 pt-8 border-t border-white/10 text-xs text-neutral-400">
-          <p>Access is based on roles and verification recorded by the institution.</p>
-        </div>
-      </div>
-
-      {/* Right Column: Unified login */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 bg-white dark:bg-[#181A20]">
-        <div className="w-full max-w-md">
-          <div className="mb-6">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111111] dark:text-[#F5F5F5] tracking-tight">
-              Sign in to CAMPLY
-            </h1>
-            <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-              Sign in with your account email or institutional identifier.
+            <p className="text-xs leading-5 text-neutral-400">
+              Untuk mahasiswa, alumni, dosen, dan administrator dengan akses berdasarkan peran terverifikasi institusi.
             </p>
           </div>
+        </aside>
 
-          <LoginForm
-            isLoading={isLoading}
-            error={error}
-            successMessage={successMessage}
-            onSubmit={handleLogin}
-          />
+        <div className="flex items-center px-6 py-9 sm:px-10 sm:py-12 lg:px-14 lg:py-14">
+          <div className="mx-auto w-full max-w-md">
+            <div className="mb-8">
+              <p className="text-sm font-medium text-[#7865F5]">Selamat datang kembali</p>
+              <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#111111] dark:text-[#F5F5F5]">
+                Masuk ke akun Anda
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-[#6B6B6B] dark:text-[#A0A0A0]">
+                Gunakan ID akun atau email institusi yang telah terdaftar.
+              </p>
+            </div>
 
-          <p className="text-center text-xs text-neutral-600 dark:text-neutral-400 mt-6">
-            New to CAMPLY?{' '}
-            <Link to="/register" className="text-[#111111] dark:text-[#F5F5F5] font-bold hover:underline">
-              Create a student or alumni account
-            </Link>
-          </p>
+            <LoginForm
+              isLoading={isLoading}
+              error={error}
+              successMessage={successMessage}
+              onSubmit={handleLogin}
+            />
+
+            <p className="mt-7 text-center text-sm text-[#6B6B6B] dark:text-[#A0A0A0]">
+              Belum punya akun?{' '}
+              <Link
+                to="/register"
+                className="font-semibold text-[#7865F5] underline-offset-4 transition-colors hover:text-[#6752EE] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7865F5] focus-visible:ring-offset-2"
+              >
+                Create Account
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

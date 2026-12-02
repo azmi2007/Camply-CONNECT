@@ -11,6 +11,15 @@ export interface AuthContextData {
   adminPermissions: string[];
 }
 
+export interface DemoLoginAccount {
+  role: PublicLoginRole;
+  label: string;
+  identifier: string;
+  password: string;
+  placeholder: string;
+  identifiers: string[];
+}
+
 export interface AuthResult {
   success: boolean;
   context?: AuthContextData;
@@ -189,52 +198,78 @@ async function loadAuthContext(user: User): Promise<AuthResult> {
   };
 }
 
-async function authenticateDemo(identifier: string, password: string): Promise<AuthResult> {
-  const normalized = identifier.trim().toLowerCase();
-  const demoAccounts: Array<{
-    role: UserRole;
-    user: Profile;
-    password: string;
-    identifiers: string[];
-  }> = [
-    {
-      role: 'STUDENT',
-      user: DEMO_USERS.student,
-      password: 'student123',
-      identifiers: ['23100001', DEMO_USERS.student.email.toLowerCase()]
-    },
-    {
-      role: 'ALUMNI',
-      user: DEMO_USERS.alumni,
-      password: 'alumni123',
-      identifiers: ['alumni@camply.demo', 'alm-2021-001', DEMO_USERS.alumni.email.toLowerCase()]
-    },
-    {
-      role: 'LECTURER',
-      user: DEMO_USERS.lecturer,
-      password: 'lecturer123',
-      identifiers: ['0012345678', DEMO_USERS.lecturer.email.toLowerCase()]
-    }
-  ];
+/**
+ * Akun ini hanya untuk demonstrasi/prototipe lokal ketika Supabase belum dikonfigurasi.
+ * Pada production, akun dan role harus divalidasi oleh Supabase Auth & database.
+ * Akun Admin tidak memiliki akun demo client-side dan diprovisioning langsung di Supabase.
+ */
+export const DEMO_LOGIN_ACCOUNTS: DemoLoginAccount[] = [
+  {
+    role: 'STUDENT',
+    label: 'Mahasiswa',
+    identifier: '23100001',
+    password: 'student123',
+    placeholder: 'Contoh: 23100001',
+    identifiers: ['23100001', DEMO_USERS.student.email]
+  },
+  {
+    role: 'ALUMNI',
+    label: 'Alumni',
+    identifier: 'ALM-2021-001',
+    password: 'alumni123',
+    placeholder: 'Contoh: ALM-2021-001',
+    identifiers: ['ALM-2021-001', 'alumni@camply.demo', DEMO_USERS.alumni.email]
+  },
+  {
+    role: 'LECTURER',
+    label: 'Dosen',
+    identifier: '0012345678',
+    password: 'lecturer123',
+    placeholder: 'Contoh: 0012345678 atau DSN-001',
+    identifiers: ['0012345678', 'DSN-001', DEMO_USERS.lecturer.lecturer_id || '', DEMO_USERS.lecturer.email].filter(Boolean)
+  }
+];
 
-  const account = demoAccounts.find((candidate) =>
-    candidate.identifiers.includes(normalized) && candidate.password === password
+const demoUserByRole: Record<PublicLoginRole, Profile> = {
+  STUDENT: DEMO_USERS.student,
+  ALUMNI: DEMO_USERS.alumni,
+  LECTURER: DEMO_USERS.lecturer
+};
+
+const demoAcceptedPasswordsByRole: Record<PublicLoginRole, string[]> = {
+  STUDENT: ['student123', 'mahasiswa123'],
+  ALUMNI: ['alumni123'],
+  LECTURER: ['lecturer123', 'dosen123']
+};
+
+const matchesIdentifier = (value: string, candidate: string) =>
+  value.toLocaleLowerCase() === candidate.toLocaleLowerCase();
+
+async function authenticateDemo(identifier: string, password: string): Promise<AuthResult> {
+  const account = DEMO_LOGIN_ACCOUNTS.find((candidate) =>
+    candidate.identifiers.some((candidateId) => matchesIdentifier(identifier, candidateId))
+    && demoAcceptedPasswordsByRole[candidate.role].includes(password)
   );
   if (!account) {
     return { success: false, error: 'Email/ID atau kata sandi tidak valid.' };
   }
 
+  const baseUser = demoUserByRole[account.role];
   const assignment: UserRoleAssignment = {
     id: `demo-${account.role.toLowerCase()}`,
     role: account.role,
     verification_status: 'APPROVED',
-    assigned_at: account.user.created_at || new Date().toISOString(),
-    verified_at: account.user.created_at || new Date().toISOString()
+    assigned_at: baseUser.created_at || new Date().toISOString(),
+    verified_at: baseUser.created_at || new Date().toISOString()
   };
   return {
     success: true,
     context: {
-      user: { ...account.user, role_verification_status: 'APPROVED', account_status: 'ACTIVE' },
+      user: {
+        ...baseUser,
+        role_verification_status: 'APPROVED',
+        account_status: 'ACTIVE'
+      },
       roles: [assignment],
       adminPermissions: []
     }
@@ -255,7 +290,7 @@ export const authService = {
   async authenticate(identifier: string, password: string): Promise<AuthResult> {
     const trimmedIdentifier = identifier.trim();
     if (!trimmedIdentifier || !password) {
-      return { success: false, error: 'Masukkan email/ID dan kata sandi.' };
+      return { success: false, error: 'Masukkan ID akun/email dan kata sandi terlebih dahulu.' };
     }
 
     if (!isSupabaseConfigured || !supabase) {
