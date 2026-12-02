@@ -17,7 +17,6 @@ import {
   ShieldCheck,
   BarChart3,
   Sliders,
-  AlertTriangle,
   UserCheck,
   LogIn,
   UserPlus,
@@ -55,6 +54,7 @@ interface SidebarLinkItem {
   label: string;
   path: string;
   icon: React.FC<{ className?: string }>;
+  permission?: string;
 }
 
 interface LogoSidebarProps {
@@ -65,8 +65,17 @@ interface LogoSidebarProps {
 export const LogoSidebar: React.FC<LogoSidebarProps> = ({ isOpen, onClose }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, isAuthenticated, logout } = useAuthStore();
-  const role = user?.role;
+  const {
+    user,
+    isAuthenticated,
+    logout,
+    activeRole,
+    roleAssignments,
+    adminPermissions,
+    authError
+  } = useAuthStore();
+  const activeAssignment = roleAssignments.find((assignment) => assignment.role === activeRole);
+  const role = activeAssignment?.verification_status === 'APPROVED' ? activeRole : null;
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
@@ -91,19 +100,20 @@ export const LogoSidebar: React.FC<LogoSidebarProps> = ({ isOpen, onClose }) => 
   // Dynamic role-based navigation sections
   const getMenuSections = (): { title: string; items: SidebarLinkItem[] }[] => {
     if (isAuthenticated && role === 'ADMIN') {
+      const adminItems: SidebarLinkItem[] = [
+        { label: 'Platform Overview', path: '/admin', icon: LayoutDashboard, permission: 'admin.dashboard' },
+        { label: 'User Management', path: '/admin/users', icon: Users, permission: 'users.read' },
+        { label: 'Event Management', path: '/admin/events', icon: Calendar, permission: 'content.moderate' },
+        { label: 'Career Management', path: '/admin/careers', icon: Briefcase, permission: 'content.moderate' },
+        { label: 'Alumni Verification', path: '/admin/verification', icon: UserCheck, permission: 'verification.review' },
+        { label: 'Analytics', path: '/admin/analytics', icon: BarChart3, permission: 'analytics.read' },
+        { label: 'System Settings', path: '/admin/settings', icon: Sliders, permission: 'settings.manage' },
+        { label: 'Lecturer Invitations', path: '/admin/invitations', icon: ShieldCheck, permission: 'admin.manage' }
+      ].filter((item) => item.permission && adminPermissions.includes(item.permission));
       return [
         {
           title: 'ADMINISTRATION',
-          items: [
-            { label: 'Platform Overview', path: '/admin', icon: LayoutDashboard },
-            { label: 'User Management', path: '/admin/users', icon: Users },
-            { label: 'Event Management', path: '/admin/events', icon: Calendar },
-            { label: 'Career Management', path: '/admin/careers', icon: Briefcase },
-            { label: 'Alumni Verification', path: '/admin/verification', icon: UserCheck },
-            { label: 'Moderation', path: '/admin/moderation', icon: AlertTriangle },
-            { label: 'Analytics', path: '/admin/analytics', icon: BarChart3 },
-            { label: 'System Settings', path: '/admin/settings', icon: Sliders }
-          ]
+          items: adminItems
         },
         {
           title: 'PUBLIC ECOSYSTEM',
@@ -134,13 +144,6 @@ export const LogoSidebar: React.FC<LogoSidebarProps> = ({ isOpen, onClose }) => 
           ]
         },
         {
-          title: 'LECTURER WORKSPACE',
-          items: [
-            { label: 'Academic Event Management', path: '/events', icon: Calendar },
-            { label: 'Student Community', path: '/community', icon: Users }
-          ]
-        },
-        {
           title: 'ACCOUNT',
           items: [
             { label: 'Profile', path: `/profile/${user?.id}`, icon: User },
@@ -168,6 +171,27 @@ export const LogoSidebar: React.FC<LogoSidebarProps> = ({ isOpen, onClose }) => 
           title: 'ACCOUNT',
           items: [
             { label: 'Profile', path: role === 'ALUMNI' ? `/alumni/${user?.id}` : `/profile/${user?.id}`, icon: User },
+            { label: 'Settings', path: '/settings', icon: Settings }
+          ]
+        }
+      ];
+    }
+
+    if (isAuthenticated) {
+      return [
+        {
+          title: 'CAMPLY',
+          items: [
+            { label: 'Home', path: '/', icon: Home },
+            { label: 'Community', path: '/community', icon: Users },
+            { label: 'Events', path: '/events', icon: Calendar },
+            { label: 'Calendar', path: '/calendar', icon: CalendarDays }
+          ]
+        },
+        {
+          title: 'ACCOUNT',
+          items: [
+            { label: 'Verification status', path: '/verification-status', icon: ShieldCheck },
             { label: 'Settings', path: '/settings', icon: Settings }
           ]
         }
@@ -286,11 +310,14 @@ export const LogoSidebar: React.FC<LogoSidebarProps> = ({ isOpen, onClose }) => 
                     </div>
                   </div>
                   <button
-                    onClick={() => {
-                      logout();
-                      onClose();
-                      navigate('/login');
-                    }}
+                    onClick={() =>
+                      void logout().then((signedOut) => {
+                        if (signedOut) {
+                          onClose();
+                          navigate('/login');
+                        }
+                      })
+                    }
                     title="Sign Out"
                     aria-label="Sign Out"
                     className="p-2 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
@@ -298,6 +325,7 @@ export const LogoSidebar: React.FC<LogoSidebarProps> = ({ isOpen, onClose }) => 
                     <LogOut className="w-4 h-4" />
                   </button>
                 </div>
+                {authError && <p role="alert" className="mt-2 text-[11px] text-rose-600">{authError}</p>}
               </div>
             )}
           </motion.aside>

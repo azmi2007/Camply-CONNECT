@@ -15,13 +15,7 @@ const reloadDomainStores = async () =>
 
 export const DataBootstrap = () => {
   useEffect(() => {
-    let active = true;
-
-    const start = async () => {
-      await useAuthStore.getState().initializeAuth();
-      if (active) await reloadDomainStores();
-    };
-    void start();
+    void reloadDomainStores();
 
     const unsubscribe = useAuthStore.subscribe((state, previous) => {
       if (state.user?.id !== previous.user?.id) {
@@ -30,7 +24,6 @@ export const DataBootstrap = () => {
     });
 
     return () => {
-      active = false;
       unsubscribe();
     };
   }, []);

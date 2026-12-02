@@ -1,26 +1,25 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import confetti from 'canvas-confetti';
 import { useAuthStore } from '../../store/useAuthStore';
 import { Button } from '../../components/ui/Button';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { CamplyMark } from '../../components/ui/CamplyMark';
 import { PublicRegistrationRole } from '../../types';
-import { 
-  ArrowRight, 
-  ArrowLeft, 
-  Check, 
-  GraduationCap, 
-  Briefcase, 
-  BookOpen, 
-  ShieldCheck, 
-  Sparkles, 
-  CheckCircle2 
+import {
+  ArrowRight,
+  Check,
+  GraduationCap,
+  Briefcase,
+  BookOpen
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const { register } = useAuthStore();
+  const [invitationToken] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).get('invite') || ''
+  );
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [role, setRole] = useState<PublicRegistrationRole>('STUDENT');
@@ -31,52 +30,85 @@ export const RegisterPage: React.FC = () => {
   const [password, setPassword] = useState('');
 
   // Step 3: Academic / Professional Info
-  const [university, setUniversity] = useState('Universitas Indonesia');
-  const [faculty, setFaculty] = useState('Computer Science');
-  const [major, setMajor] = useState('Software Engineering');
+  const [university, setUniversity] = useState('');
+  const [faculty, setFaculty] = useState('');
+  const [major, setMajor] = useState('');
 
   // Student specific
-  const [studentId, setStudentId] = useState('CS-2024-9021');
-  const [enrollmentYear, setEnrollmentYear] = useState('2024');
-  const [expectedGraduationYear, setExpectedGraduationYear] = useState('2028');
+  const [studentId, setStudentId] = useState('');
+  const [enrollmentYear, setEnrollmentYear] = useState('');
+  const [expectedGraduationYear, setExpectedGraduationYear] = useState('');
 
   // Alumni specific
-  const [graduationYear, setGraduationYear] = useState('2022');
-  const [currentCompany, setCurrentCompany] = useState('Google');
-  const [currentPosition, setCurrentPosition] = useState('Software Engineer');
+  const [alumniId, setAlumniId] = useState('');
+  const [graduationYear, setGraduationYear] = useState('');
+  const [currentCompany, setCurrentCompany] = useState('');
+  const [currentPosition, setCurrentPosition] = useState('');
 
   // Lecturer specific
-  const [department, setDepartment] = useState('Computer Systems');
-  const [lecturerId, setLecturerId] = useState('LEC-88192');
+  const [department, setDepartment] = useState('');
+  const [lecturerId, setLecturerId] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [requiresEmailConfirmation, setRequiresEmailConfirmation] = useState(false);
-  const [isRoleVerificationPending, setIsRoleVerificationPending] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [registrationMessage, setRegistrationMessage] = useState('');
+  const [hasAuthenticatedSession, setHasAuthenticatedSession] = useState(false);
+
+  useEffect(() => {
+    if (invitationToken) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+  }, [invitationToken]);
 
   const handleNext = () => {
+    setSubmitError(null);
     if (step === 1) setStep(2);
     else if (step === 2) {
-      if (!fullName || !email || !password) return;
+      if (!fullName.trim() || !email.trim() || !password) {
+        setSubmitError('Please fill in your full name, email, and password.');
+        return;
+      }
+      if (password.length < 8) {
+        setSubmitError('Password must be at least 8 characters long.');
+        return;
+      }
       setStep(3);
     } else if (step === 3) {
-      handleCompleteRegistration();
+      if (!university.trim() || !faculty.trim()) {
+        setSubmitError('Please fill in your university and faculty.');
+        return;
+      }
+      if (role === 'STUDENT' && (!studentId.trim() || !enrollmentYear || !expectedGraduationYear)) {
+        setSubmitError('Please fill in your student ID (NIM), enrollment year, and expected graduation year.');
+        return;
+      }
+      if (role === 'ALUMNI' && (!alumniId.trim() || !graduationYear)) {
+        setSubmitError('Please fill in your alumni ID/NIM and graduation year.');
+        return;
+      }
+      if (role === 'LECTURER' && (!invitationToken || !lecturerId.trim() || !department.trim())) {
+        setSubmitError('A valid invitation link, lecturer ID (NIDN/NIP), and department are required.');
+        return;
+      }
+      void handleCompleteRegistration();
     }
   };
 
   const handleCompleteRegistration = async () => {
-    setError(null);
     setIsLoading(true);
+    setSubmitError(null);
     try {
       const result = await register({
         full_name: fullName,
         email,
         password,
         role,
+        invitationToken: role === 'LECTURER' ? invitationToken : undefined,
         university,
         faculty,
         major,
         student_id: role === 'STUDENT' ? studentId : undefined,
+        alumni_id: role === 'ALUMNI' ? alumniId : undefined,
         enrollment_year: role === 'STUDENT' ? Number(enrollmentYear) : undefined,
         expected_graduation_year: role === 'STUDENT' ? Number(expectedGraduationYear) : undefined,
         graduation_year: role === 'ALUMNI' ? Number(graduationYear) : undefined,
@@ -87,7 +119,7 @@ export const RegisterPage: React.FC = () => {
       });
 
       if (!result.success) {
-        setError(result.error || 'Unable to create your account.');
+        setSubmitError(result.error || 'Unable to create your account.');
         return;
       }
 
@@ -97,9 +129,11 @@ export const RegisterPage: React.FC = () => {
         origin: { y: 0.6 }
       });
 
-      setRequiresEmailConfirmation(Boolean(result.requiresEmailConfirmation));
-      setIsRoleVerificationPending(result.user?.verification_status === 'PENDING');
+      setRegistrationMessage(result.message || 'Registration submitted and pending verification.');
+      setHasAuthenticatedSession(Boolean(result.context));
       setStep(4);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Unable to create your account.');
     } finally {
       setIsLoading(false);
     }
@@ -118,10 +152,6 @@ export const RegisterPage: React.FC = () => {
           </Link>
 
           <div className="max-w-md">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-neutral-300 text-xs font-semibold mb-6">
-              <Sparkles className="w-3.5 h-3.5 text-[#7865F5]" />
-              <span>Step-by-Step Onboarding</span>
-            </div>
             <h2 className="text-4xl font-extrabold tracking-tight text-white leading-tight mb-4">
               Join the Premier University Network.
             </h2>
@@ -201,6 +231,10 @@ export const RegisterPage: React.FC = () => {
             </div>
           )}
 
+          {submitError && step > 1 && (
+            <p role="alert" className="mb-4 text-xs text-rose-700">{submitError}</p>
+          )}
+
           {/* STEP 1: CHOOSE ACCOUNT ROLE */}
           {step === 1 && (
             <div className="flex flex-col gap-6">
@@ -215,9 +249,11 @@ export const RegisterPage: React.FC = () => {
 
               <div className="flex flex-col gap-3">
                 {/* Student */}
-                <div
+                <button
+                  type="button"
+                  aria-pressed={role === 'STUDENT'}
                   onClick={() => setRole('STUDENT')}
-                  className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
+                  className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
                     role === 'STUDENT'
                       ? 'border-[#111111] bg-neutral-50/80 shadow-xs ring-1 ring-[#111111]'
                       : 'border-neutral-200 hover:border-neutral-300'
@@ -240,12 +276,14 @@ export const RegisterPage: React.FC = () => {
                   }`}>
                     {role === 'STUDENT' && <Check className="w-3 h-3" />}
                   </div>
-                </div>
+                </button>
 
                 {/* Alumni */}
-                <div
+                <button
+                  type="button"
+                  aria-pressed={role === 'ALUMNI'}
                   onClick={() => setRole('ALUMNI')}
-                  className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
+                  className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
                     role === 'ALUMNI'
                       ? 'border-[#111111] bg-neutral-50/80 shadow-xs ring-1 ring-[#111111]'
                       : 'border-neutral-200 hover:border-neutral-300'
@@ -268,36 +306,42 @@ export const RegisterPage: React.FC = () => {
                   }`}>
                     {role === 'ALUMNI' && <Check className="w-3 h-3" />}
                   </div>
-                </div>
+                </button>
 
                 {/* Lecturer */}
-                <div
-                  onClick={() => setRole('LECTURER')}
-                  className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
-                    role === 'LECTURER'
-                      ? 'border-[#111111] bg-neutral-50/80 shadow-xs ring-1 ring-[#111111]'
-                      : 'border-neutral-200 hover:border-neutral-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center">
-                      <BookOpen className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm text-neutral-900">Lecturer / Faculty</h4>
-                        <RoleBadge role="LECTURER" size="sm" showDot={false} />
+                {invitationToken && (
+                  <button
+                    type="button"
+                    aria-pressed={role === 'LECTURER'}
+                    onClick={() => setRole('LECTURER')}
+                    className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
+                      role === 'LECTURER'
+                        ? 'border-[#111111] bg-neutral-50/80 shadow-xs ring-1 ring-[#111111]'
+                        : 'border-neutral-200 hover:border-neutral-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center">
+                        <BookOpen className="w-5 h-5" />
                       </div>
-                      <p className="text-xs text-neutral-500">Professor, researcher, or faculty member.</p>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-bold text-sm text-neutral-900">Lecturer / Faculty</h4>
+                          <RoleBadge role="LECTURER" size="sm" showDot={false} />
+                        </div>
+                        <p className="text-xs text-neutral-500">Registration by institutional invitation.</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${
-                    role === 'LECTURER' ? 'border-[#111111] bg-[#111111] text-white' : 'border-neutral-300'
-                  }`}>
-                    {role === 'LECTURER' && <Check className="w-3 h-3" />}
-                  </div>
-                </div>
+                    <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${
+                      role === 'LECTURER' ? 'border-[#111111] bg-[#111111] text-white' : 'border-neutral-300'
+                    }`}>
+                      {role === 'LECTURER' && <Check className="w-3 h-3" />}
+                    </div>
+                  </button>
+                )}
               </div>
+
+              {submitError && <p role="alert" className="text-xs text-rose-700">{submitError}</p>}
 
               <Button variant="primary" size="lg" onClick={handleNext} className="w-full">
                 Continue to Personal Info
@@ -318,10 +362,11 @@ export const RegisterPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                <label htmlFor="register-full-name" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                   Full Name *
                 </label>
                 <input
+                  id="register-full-name"
                   type="text"
                   required
                   value={fullName}
@@ -332,37 +377,29 @@ export const RegisterPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                  Role Email *
+                <label htmlFor="register-email" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  University / Professional Email *
                 </label>
                 <input
+                  id="register-email"
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder={
-                    role === 'LECTURER'
-                      ? 'jordan@lecture.com'
-                      : role === 'ALUMNI'
-                        ? 'jordan@alumni.com'
-                        : 'jordan@student.com'
-                  }
+                  placeholder="jordan@university.edu"
                   className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
                 />
                 <p className="mt-1.5 text-[11px] text-neutral-500">
-                  {role === 'LECTURER'
-                    ? 'Lecturer accounts use @lecture.com.'
-                    : role === 'ALUMNI'
-                      ? 'Alumni accounts use @alumni.com.'
-                      : 'Student accounts use @student.com.'}
+                  Use your institutional or professional email address. Role access is verified by an administrator.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                <label htmlFor="register-password" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                   Create Password *
                 </label>
                 <input
+                  id="register-password"
                   type="password"
                   required
                   value={password}
@@ -395,18 +432,14 @@ export const RegisterPage: React.FC = () => {
                 <p className="text-xs sm:text-sm text-neutral-500 mt-1">
                   Fill in your role-specific verification details.
                 </p>
-              {error && (
-                <p role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-                  {error}
-                </p>
-              )}
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                <label htmlFor="register-university" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                   University Name *
                 </label>
                 <input
+                  id="register-university"
                   type="text"
                   required
                   value={university}
@@ -417,10 +450,11 @@ export const RegisterPage: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  <label htmlFor="register-faculty" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                     Faculty *
                   </label>
                   <input
+                    id="register-faculty"
                     type="text"
                     required
                     value={faculty}
@@ -429,10 +463,11 @@ export const RegisterPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  <label htmlFor="register-major" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                     {role === 'LECTURER' ? 'Department *' : 'Major *'}
                   </label>
                   <input
+                    id="register-major"
                     type="text"
                     required
                     value={role === 'LECTURER' ? department : major}
@@ -448,11 +483,13 @@ export const RegisterPage: React.FC = () => {
               {role === 'STUDENT' && (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                    <label htmlFor="register-student-id" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                       Student ID (NPM / NIM)
                     </label>
                     <input
+                      id="register-student-id"
                       type="text"
+                      required
                       value={studentId}
                       onChange={(e) => setStudentId(e.target.value)}
                       className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
@@ -460,10 +497,11 @@ export const RegisterPage: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                      <label htmlFor="register-enrollment-year" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                         Enrollment Year
                       </label>
                       <input
+                        id="register-enrollment-year"
                         type="number"
                         value={enrollmentYear}
                         onChange={(e) => setEnrollmentYear(e.target.value)}
@@ -471,10 +509,11 @@ export const RegisterPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                      <label htmlFor="register-graduation-estimate" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                         Expected Graduation
                       </label>
                       <input
+                        id="register-graduation-estimate"
                         type="number"
                         value={expectedGraduationYear}
                         onChange={(e) => setExpectedGraduationYear(e.target.value)}
@@ -489,11 +528,26 @@ export const RegisterPage: React.FC = () => {
               {role === 'ALUMNI' && (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                      Graduation Year
+                    <label htmlFor="register-alumni-id" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                      Alumni ID or NIM *
                     </label>
                     <input
+                      id="register-alumni-id"
+                      type="text"
+                      required
+                      value={alumniId}
+                      onChange={(e) => setAlumniId(e.target.value)}
+                      className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="register-graduation-year" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                      Graduation Year *
+                    </label>
+                    <input
+                      id="register-graduation-year"
                       type="number"
+                      required
                       value={graduationYear}
                       onChange={(e) => setGraduationYear(e.target.value)}
                       className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
@@ -501,10 +555,11 @@ export const RegisterPage: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                      <label htmlFor="register-company" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                         Current Company
                       </label>
                       <input
+                        id="register-company"
                         type="text"
                         value={currentCompany}
                         onChange={(e) => setCurrentCompany(e.target.value)}
@@ -512,10 +567,11 @@ export const RegisterPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                      <label htmlFor="register-position" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                         Professional Position
                       </label>
                       <input
+                        id="register-position"
                         type="text"
                         value={currentPosition}
                         onChange={(e) => setCurrentPosition(e.target.value)}
@@ -529,11 +585,13 @@ export const RegisterPage: React.FC = () => {
               {/* Lecturer specific fields */}
               {role === 'LECTURER' && (
                 <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  <label htmlFor="register-lecturer-id" className="block text-xs font-semibold text-neutral-700 mb-1.5">
                     Faculty / Lecturer ID (NIDN)
                   </label>
                   <input
+                    id="register-lecturer-id"
                     type="text"
+                    required
                     value={lecturerId}
                     onChange={(e) => setLecturerId(e.target.value)}
                     className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
@@ -565,23 +623,21 @@ export const RegisterPage: React.FC = () => {
                 <Check className="w-8 h-8" />
               </div>
               <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
-                Account Created Successfully!
+                Registration Submitted
               </h2>
               <p className="text-xs sm:text-sm text-neutral-500 mt-2 max-w-xs mb-6">
-                {requiresEmailConfirmation
-                  ? 'Check your email to confirm your account, then sign in to finish setting up your profile.'
-                  : isRoleVerificationPending
-                  ? `Your account is active as a student while your ${role.toLowerCase()} role request is reviewed.`
-                  : `Welcome to CAMPLY. Your ${role.toLowerCase()} profile is active and ready to explore.`}
+                {registrationMessage}
+                {hasAuthenticatedSession &&
+                  ' Your role is pending institutional verification, so restricted features remain unavailable until approved.'}
               </p>
               <Button
                 variant="primary"
                 size="lg"
-                onClick={() => navigate(requiresEmailConfirmation ? '/login' : '/dashboard')}
+                onClick={() => navigate(hasAuthenticatedSession ? '/verification-status' : '/login')}
                 icon={<ArrowRight className="w-4 h-4" />}
                 className="w-full"
               >
-                {requiresEmailConfirmation ? 'Go to Sign In' : 'Go to Role Dashboard'}
+                {hasAuthenticatedSession ? 'View verification status' : 'Return to sign in'}
               </Button>
             </div>
           )}

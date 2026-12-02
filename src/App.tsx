@@ -27,6 +27,12 @@ const DashboardRedirect = lazy(() => import('./pages/Dashboard/DashboardRedirect
 const SettingsPage = lazy(() => import('./pages/Settings/SettingsPage').then(({ SettingsPage }) => ({ default: SettingsPage })));
 const AnnouncementsPage = lazy(() => import('./pages/Announcements/AnnouncementsPage').then(({ AnnouncementsPage }) => ({ default: AnnouncementsPage })));
 const AdminPlaceholder = lazy(() => import('./pages/Admin/AdminPlaceholder').then(({ AdminPlaceholder }) => ({ default: AdminPlaceholder })));
+const VerificationDashboard = lazy(() => import('./pages/Admin/VerificationDashboard').then(({ VerificationDashboard }) => ({ default: VerificationDashboard })));
+const LecturerInvitationsPage = lazy(() => import('./pages/Admin/LecturerInvitationsPage').then(({ LecturerInvitationsPage }) => ({ default: LecturerInvitationsPage })));
+const AdminUsersPage = lazy(() => import('./pages/Admin/AdminUsersPage').then(({ AdminUsersPage }) => ({ default: AdminUsersPage })));
+const AccountStatusPage = lazy(() => import('./pages/Auth/AccountAccessPages').then(({ AccountStatusPage }) => ({ default: AccountStatusPage })));
+const RoleSelectionPage = lazy(() => import('./pages/Auth/AccountAccessPages').then(({ RoleSelectionPage }) => ({ default: RoleSelectionPage })));
+const VerificationStatusPage = lazy(() => import('./pages/Auth/AccountAccessPages').then(({ VerificationStatusPage }) => ({ default: VerificationStatusPage })));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then(({ NotFoundPage }) => ({ default: NotFoundPage })));
 
 const RouteLoader = () => <div className="min-h-[45vh]" aria-label="Loading page" />;
@@ -58,6 +64,9 @@ export function App() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           {/* Kept as a compatibility URL; all roles use the same sign-in form. */}
           <Route path="/admin-login" element={<Navigate to="/login" replace />} />
+          <Route path="/select-role" element={<ProtectedRoute><RoleSelectionPage /></ProtectedRoute>} />
+          <Route path="/verification-status" element={<ProtectedRoute><VerificationStatusPage /></ProtectedRoute>} />
+          <Route path="/account-status" element={<AccountStatusPage />} />
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
           {/* Dashboard redirect — sends authenticated users to their role dashboard */}
@@ -93,7 +102,7 @@ export function App() {
           <Route
             path="/admin"
             element={
-              <ProtectedRoute allowedRoles={['ADMIN']}>
+              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="admin.dashboard">
                 <AdminDashboard />
               </ProtectedRoute>
             }
@@ -101,15 +110,15 @@ export function App() {
           <Route
             path="/admin/users"
             element={
-              <ProtectedRoute allowedRoles={['ADMIN']}>
-                <AdminPlaceholder section="User Management" />
+              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="users.read">
+                <AdminUsersPage />
               </ProtectedRoute>
             }
           />
           <Route
             path="/admin/events"
             element={
-              <ProtectedRoute allowedRoles={['ADMIN']}>
+              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="content.moderate">
                 <AdminPlaceholder section="Event Management" />
               </ProtectedRoute>
             }
@@ -117,7 +126,7 @@ export function App() {
           <Route
             path="/admin/careers"
             element={
-              <ProtectedRoute allowedRoles={['ADMIN']}>
+              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="content.moderate">
                 <AdminPlaceholder section="Career Management" />
               </ProtectedRoute>
             }
@@ -125,15 +134,15 @@ export function App() {
           <Route
             path="/admin/verification"
             element={
-              <ProtectedRoute allowedRoles={['ADMIN']}>
-                <AdminPlaceholder section="Verification & Moderation" />
+              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="verification.review">
+                <VerificationDashboard />
               </ProtectedRoute>
             }
           />
           <Route
             path="/admin/moderation"
             element={
-              <ProtectedRoute allowedRoles={['ADMIN']}>
+              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="content.moderate">
                 <AdminPlaceholder section="Moderation" />
               </ProtectedRoute>
             }
@@ -141,7 +150,7 @@ export function App() {
           <Route
             path="/admin/analytics"
             element={
-              <ProtectedRoute allowedRoles={['ADMIN']}>
+              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="analytics.read">
                 <AdminPlaceholder section="Platform Analytics" />
               </ProtectedRoute>
             }
@@ -149,8 +158,16 @@ export function App() {
           <Route
             path="/admin/settings"
             element={
-              <ProtectedRoute allowedRoles={['ADMIN']}>
+              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="settings.manage">
                 <AdminPlaceholder section="Admin Settings" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/invitations"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="admin.manage">
+                <LecturerInvitationsPage />
               </ProtectedRoute>
             }
           />

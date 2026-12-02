@@ -77,7 +77,7 @@ export const fetchProfileByAuthUserId = async (authUserId: string): Promise<Prof
   const { data, error } = await db()
     .from('profiles')
     .select('*')
-    .eq('auth_user_id', authUserId)
+    .or(`id.eq.${authUserId},auth_user_id.eq.${authUserId}`)
     .maybeSingle();
   if (error) throw new Error(error.message);
   return data ? toProfile(data) : null;

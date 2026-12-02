@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { LoginForm } from '../../features/auth/login/LoginForm';
 import {
-  getDefaultDashboardRoute,
+  getAuthorizedDashboardRoute,
   isReturnRouteAllowed
 } from '../../features/permissions/permissions';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
@@ -18,27 +18,49 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { loginWithCredentials } = useAuthStore();
+
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const returnTo = getReturnTo(location.state);
 
   const handleLogin = async (identifier: string, password: string) => {
     setError(null);
+    setSuccessMessage(null);
     setIsLoading(true);
 
     try {
-      const result = await loginWithCredentials({ identifier, password });
+      const result = await loginWithCredentials(identifier, password);
 
-      if (!result.success || !result.user) {
+      if (!result.success || !result.context) {
         setError(result.error || 'Authentication failed.');
         return;
       }
 
-      const target =
-        returnTo && isReturnRouteAllowed(returnTo, result.user.role)
-          ? returnTo
-          : getDefaultDashboardRoute(result.user.role);
-      navigate(target, { replace: true });
+      setSuccessMessage(`Signed in as ${result.context.user.full_name}.`);
+      const { user, roles, adminPermissions } = result.context;
+      if (user.account_status !== 'ACTIVE') {
+        navigate('/account-status', { replace: true });
+        return;
+      }
+
+      const approvedRoles = roles.filter(
+        (assignment) => assignment.verification_status === 'APPROVED'
+      );
+      if (approvedRoles.length > 1) {
+        navigate('/select-role', { state: returnTo ? { from: returnTo } : undefined, replace: true });
+      } else if (approvedRoles.length === 1) {
+        const activeRole = approvedRoles[0].role;
+        const target =
+          returnTo && isReturnRouteAllowed(returnTo, activeRole)
+            ? returnTo
+            : getAuthorizedDashboardRoute(activeRole, adminPermissions);
+        navigate(target, { replace: true });
+      } else {
+        navigate('/verification-status', { replace: true });
+      }
+    } catch (loginError) {
+      setError(loginError instanceof Error ? loginError.message : 'Unable to sign in right now.');
     } finally {
       setIsLoading(false);
     }
@@ -58,12 +80,12 @@ export const LoginPage: React.FC = () => {
                 Every campus connection, in one place.
               </h1>
               <p className="mt-5 text-sm leading-6 text-neutral-300">
-                Sign in to continue your activities, connections, and opportunities relevant to your role at CAMPLY.
+                Sign in to continue your activities, connections, and opportunities relevant to your verified role at CAMPLY.
               </p>
             </div>
 
             <p className="text-xs leading-5 text-neutral-400">
-              For students, alumni, and lecturers in your campus network.
+              For students, alumni, lecturers, and administrators with institution-verified role access.
             </p>
           </div>
         </aside>
@@ -77,14 +99,15 @@ export const LoginPage: React.FC = () => {
               </h2>
               <p className="mt-2 text-sm leading-6 text-[#6B6B6B] dark:text-[#A0A0A0]">
                 {isSupabaseConfigured
-                  ? 'Use your role email: @student.com, @alumni.com, @lecture.com, or @admin.com.'
-                  : 'Use the demo email assigned to your role.'}
+                  ? 'Sign in with your university email or institutional ID (NIM, alumni ID, or NIDN/NIP).'
+                  : 'Use your demo email or institutional ID assigned to your role.'}
               </p>
             </div>
 
             <LoginForm
               isLoading={isLoading}
               error={error}
+              successMessage={successMessage}
               onSubmit={handleLogin}
             />
 

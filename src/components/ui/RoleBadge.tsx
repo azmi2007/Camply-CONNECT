@@ -24,12 +24,12 @@ export const RoleBadge: React.FC<RoleBadgeProps> = ({
         };
       case 'ALUMNI':
         return {
-          bg: 'bg-purple-50/90 text-[#7865F5] border-purple-200/80',
+          bg: 'bg-purple-50/90 text-[#6252C0] border-purple-200/80',
           dot: 'bg-[#7865F5]'
         };
       case 'LECTURER':
         return {
-          bg: 'bg-emerald-50/90 text-[#16A36A] border-emerald-200/80',
+          bg: 'bg-emerald-50/90 text-[#0B6B42] border-emerald-200/80',
           dot: 'bg-[#16A36A]'
         };
       case 'ADMIN':

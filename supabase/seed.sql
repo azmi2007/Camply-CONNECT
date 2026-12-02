@@ -1,6 +1,12 @@
 -- CAMPLY SEED DATA
--- Demo dataset for universities, members, events, jobs, and password-enabled auth users.
--- Run after 20261113000000_create_camply_schema.sql. Safe to re-run.
+-- Demo dataset for universities, faculties, departments, companies, members,
+-- events, jobs, password-enabled auth users, RBAC roles, and super-admin permissions.
+-- Run after 20261113000000_create_camply_schema.sql and
+-- 20261201000000_refine_auth_roles_and_permissions.sql. Safe to re-run.
+
+BEGIN;
+
+SET LOCAL search_path = public, extensions;
 
 -- 1. Universities
 INSERT INTO public.universities (id, name, short_name, logo_url, city, website)
@@ -160,176 +166,24 @@ VALUES
     ('d9999999-9999-9999-9999-999999999903', 'f9999999-9999-9999-9999-999999999999', 'Sociology & Urban Studies')
 ON CONFLICT (id) DO NOTHING;
 
--- 3. Profiles (key demo roles)
--- Seed writes canonical roles and verification states, so the escalation guard
--- is paused until the rows are in place.
-ALTER TABLE public.profiles DISABLE TRIGGER profiles_prevent_role_escalation;
+-- 3. Password-enabled Auth users (created before profiles so FK id -> auth.users(id) is valid)
+-- Pause signup triggers during deterministic seed insertion so seeded roles and profiles stay consistent.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgname = 'on_auth_user_created' AND tgrelid = 'auth.users'::regclass
+  ) THEN
+    EXECUTE 'ALTER TABLE auth.users DISABLE TRIGGER on_auth_user_created';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgname = 'on_auth_user_created_camply' AND tgrelid = 'auth.users'::regclass
+  ) THEN
+    EXECUTE 'ALTER TABLE auth.users DISABLE TRIGGER on_auth_user_created_camply';
+  END IF;
+END $$;
 
-INSERT INTO public.profiles (
-    id, full_name, email, role, avatar_url, bio, headline,
-    university, faculty, major,
-    student_id, enrollment_year, expected_graduation_year,
-    graduation_year, current_company, current_position,
-    department, lecturer_id, is_mentor_available, mentor_expertise, skills,
-    verification_status
-)
-VALUES
-    -- Student Demo Account
-    (
-        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-        'Alex Rivera',
-        'alex.student@student.com',
-        'STUDENT',
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=256&auto=format&fit=crop&q=80',
-        'Senior CS student passionate about distributed systems and interactive web applications. Lead organizer of Campus Hackathon.',
-        'Undergraduate CS Student | Full-Stack & UI Enthusiast',
-        'Universitas Indonesia', 'Computer Science', 'Informatics Engineering',
-        'CS-2023-8891', 2023, 2027,
-        NULL, NULL, NULL,
-        NULL, NULL, FALSE, '{}', ARRAY['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Tailwind CSS'],
-        'VERIFIED'::public.profile_verification_status
-    ),
-    -- Alumni Demo Account (Active Mentor)
-    (
-        'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-        'Sarah Jenkins',
-        'sarah.alumni@alumni.com',
-        'ALUMNI',
-        'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=256&auto=format&fit=crop&q=80',
-        'Class of 2021. Senior Product Designer helping early-career students transition into product strategy and design systems.',
-        'Senior Product Designer @ Stripe • Alum 2021',
-        'Universitas Indonesia', 'Art & Design', 'Visual Communication Design',
-        NULL, NULL, NULL,
-        2021, 'Stripe', 'Senior Product Designer',
-        NULL, NULL, TRUE, ARRAY['Portfolio Review', 'Design Systems', 'Interview Prep', 'Career Transition'], ARRAY['Figma', 'Design Systems', 'User Research', 'Prototyping'],
-        'VERIFIED'::public.profile_verification_status
-    ),
-    -- Lecturer Demo Account
-    (
-        'cccccccc-cccc-cccc-cccc-cccccccccccc',
-        'Dr. Marcus Vance',
-        'marcus.lecturer@lecture.com',
-        'LECTURER',
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=256&auto=format&fit=crop&q=80',
-        'Associate Professor in Computer Systems & Cloud Architectures. Faculty advisor for Student Innovation Lab.',
-        'Associate Professor of Computer Science | Lab Director',
-        'Universitas Indonesia', 'Computer Science', 'Computer Engineering',
-        NULL, NULL, NULL,
-        NULL, NULL, NULL,
-        'Computer Systems & Architecture', 'LEC-40918', TRUE, ARRAY['Academic Research', 'Master/PhD Guidance', 'Cloud Architecture'], ARRAY['Distributed Systems', 'Cloud Computing', 'Research Methodology'],
-        'VERIFIED'::public.profile_verification_status
-    ),
-    -- Admin Demo Account
-    (
-        'dddddddd-dddd-dddd-dddd-dddddddddddd',
-        'Elena Rostova',
-        'admin@admin.com',
-        'ADMIN',
-        'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=256&auto=format&fit=crop&q=80',
-        'Platform Administrator & Director of University Corporate Partnerships.',
-        'CAMPLY Ecosystem Director & University Partnerships',
-        'Universitas Indonesia', 'Administration', 'Campus Relations',
-        NULL, NULL, NULL,
-        NULL, NULL, NULL,
-        'University Relations', 'ADM-001', FALSE, '{}', ARRAY['Community Management', 'Partnership', 'Governance'],
-        'VERIFIED'::public.profile_verification_status
-    ),
-    -- Additional Alumni
-    (
-        'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-        'David Chen',
-        'david.chen@alumni.com',
-        'ALUMNI',
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256&auto=format&fit=crop&q=80',
-        'Tech Lead at Google Cloud. Former hackathon winner, happy to review resumes and share software engineering insights.',
-        'Staff Software Engineer @ Google • Alum 2019',
-        'Institut Teknologi Bandung', 'Engineering', 'Electrical & Informatics',
-        NULL, NULL, NULL,
-        2019, 'Google', 'Staff Software Engineer',
-        NULL, NULL, TRUE, ARRAY['System Design', 'FAANG Interview Prep', 'Go/Rust', 'Cloud Infrastructure'], ARRAY['Go', 'Kubernetes', 'GCP', 'Distributed Systems'],
-        'VERIFIED'::public.profile_verification_status
-    ),
-    -- Additional Student
-    (
-        'ffffffff-ffff-ffff-ffff-ffffffffffff',
-        'Maya Putri',
-        'maya.putri@student.com',
-        'STUDENT',
-        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=256&auto=format&fit=crop&q=80',
-        'Junior studying Business Economics. Looking for investment banking and management consulting internships.',
-        'Economics Major | President of Finance Student Club',
-        'Universitas Indonesia', 'Business & Economics', 'Finance',
-        'BE-2024-1102', 2024, 2028,
-        NULL, NULL, NULL,
-        NULL, NULL, FALSE, '{}', ARRAY['Financial Modeling', 'Data Analysis', 'Market Research', 'Valuation'],
-        'VERIFIED'::public.profile_verification_status
-    )
-ON CONFLICT (id) DO UPDATE
-SET
-    full_name = EXCLUDED.full_name,
-    email = EXCLUDED.email,
-    role = EXCLUDED.role,
-    avatar_url = EXCLUDED.avatar_url,
-    bio = EXCLUDED.bio,
-    headline = EXCLUDED.headline,
-    university = EXCLUDED.university,
-    faculty = EXCLUDED.faculty,
-    major = EXCLUDED.major,
-    student_id = EXCLUDED.student_id,
-    enrollment_year = EXCLUDED.enrollment_year,
-    expected_graduation_year = EXCLUDED.expected_graduation_year,
-    graduation_year = EXCLUDED.graduation_year,
-    current_company = EXCLUDED.current_company,
-    current_position = EXCLUDED.current_position,
-    department = EXCLUDED.department,
-    lecturer_id = EXCLUDED.lecturer_id,
-    is_mentor_available = EXCLUDED.is_mentor_available,
-    mentor_expertise = EXCLUDED.mentor_expertise,
-    skills = EXCLUDED.skills,
-    verification_status = EXCLUDED.verification_status,
-    updated_at = NOW();
-
-ALTER TABLE public.profiles ENABLE TRIGGER profiles_prevent_role_escalation;
-
--- Homepage innovator strip fields.
-UPDATE public.profiles
-SET is_innovator = TRUE,
-    project_title = 'Camply OpenCourse AI',
-    achievement = '1st Place National Campus Hackathon 2026',
-    activity_indicator = '14 events hosted • 28 contributions'
-WHERE email = 'alex.student@student.com';
-
-UPDATE public.profiles
-SET is_innovator = TRUE,
-    project_title = 'APAC Student Design Fellowship',
-    achievement = 'Mentored 45+ UI/UX graduates into global teams',
-    activity_indicator = 'Active Mentor • 12 sessions this month'
-WHERE email = 'sarah.alumni@alumni.com';
-
-UPDATE public.profiles
-SET is_innovator = TRUE,
-    project_title = 'Campus Edge Compute Grid',
-    achievement = 'Published 24 IEEE peer-reviewed papers with students',
-    activity_indicator = 'Lab Director • 6 research grants active'
-WHERE email = 'marcus.lecturer@lecture.com';
-
-UPDATE public.profiles
-SET is_innovator = TRUE,
-    project_title = 'OpenNet Telemetry SDK',
-    achievement = 'ICPC World Finalist & Google Cloud Top Contributor',
-    activity_indicator = '8 technical workshops led'
-WHERE email = 'david.chen@alumni.com';
-
-UPDATE public.profiles
-SET is_innovator = TRUE,
-    project_title = 'ASEAN Youth Micro-Venture Fund',
-    achievement = 'CFA Research Challenge National Finalist',
-    activity_indicator = 'Organized 5 FinTech panels'
-WHERE email = 'maya.putri@student.com';
-
--- 4. Password-enabled Auth users
--- Passwords live only in auth.users. The signup trigger links each new Auth
--- account to the matching seeded profile instead of creating a duplicate.
 WITH seed_accounts(id, full_name, email, role, password) AS (
   VALUES
     ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::UUID, 'Alex Rivera', 'alex.student@student.com', 'STUDENT', 'student123'),
@@ -411,6 +265,22 @@ SELECT
 FROM seed_accounts
 ON CONFLICT (id) DO NOTHING;
 
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgname = 'on_auth_user_created' AND tgrelid = 'auth.users'::regclass
+  ) THEN
+    EXECUTE 'ALTER TABLE auth.users ENABLE TRIGGER on_auth_user_created';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgname = 'on_auth_user_created_camply' AND tgrelid = 'auth.users'::regclass
+  ) THEN
+    EXECUTE 'ALTER TABLE auth.users ENABLE TRIGGER on_auth_user_created_camply';
+  END IF;
+END $$;
+
 -- Email/password sign-in resolves through the email identity's provider_id.
 WITH seed_accounts(id, email) AS (
   VALUES
@@ -443,16 +313,236 @@ SELECT
 FROM seed_accounts
 ON CONFLICT (provider_id, provider) DO NOTHING;
 
--- 5. Companies
+-- 4. Profiles (key demo roles)
+ALTER TABLE public.profiles DISABLE TRIGGER profiles_prevent_role_escalation;
+
+INSERT INTO public.profiles (
+    id, auth_user_id, full_name, email, role, avatar_url, bio, headline,
+    university, faculty, major,
+    student_id, enrollment_year, expected_graduation_year,
+    graduation_year, current_company, current_position,
+    department, lecturer_id, is_mentor_available, mentor_expertise, skills,
+    verification_status
+)
+VALUES
+    -- Student Demo Account
+    (
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+        'Alex Rivera',
+        'alex.student@student.com',
+        'STUDENT',
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=256&auto=format&fit=crop&q=80',
+        'Senior CS student passionate about distributed systems and interactive web applications. Lead organizer of Campus Hackathon.',
+        'Undergraduate CS Student | Full-Stack & UI Enthusiast',
+        'Universitas Indonesia', 'Computer Science', 'Informatics Engineering',
+        'CS-2023-8891', 2023, 2027,
+        NULL, NULL, NULL,
+        NULL, NULL, FALSE, '{}', ARRAY['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Tailwind CSS'],
+        'VERIFIED'::public.profile_verification_status
+    ),
+    -- Alumni Demo Account (Active Mentor)
+    (
+        'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+        'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+        'Sarah Jenkins',
+        'sarah.alumni@alumni.com',
+        'ALUMNI',
+        'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=256&auto=format&fit=crop&q=80',
+        'Class of 2021. Senior Product Designer helping early-career students transition into product strategy and design systems.',
+        'Senior Product Designer @ Stripe • Alum 2021',
+        'Universitas Indonesia', 'Art & Design', 'Visual Communication Design',
+        NULL, NULL, NULL,
+        2021, 'Stripe', 'Senior Product Designer',
+        NULL, NULL, TRUE, ARRAY['Portfolio Review', 'Design Systems', 'Interview Prep', 'Career Transition'], ARRAY['Figma', 'Design Systems', 'User Research', 'Prototyping'],
+        'VERIFIED'::public.profile_verification_status
+    ),
+    -- Lecturer Demo Account
+    (
+        'cccccccc-cccc-cccc-cccc-cccccccccccc',
+        'cccccccc-cccc-cccc-cccc-cccccccccccc',
+        'Dr. Marcus Vance',
+        'marcus.lecturer@lecture.com',
+        'LECTURER',
+        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=256&auto=format&fit=crop&q=80',
+        'Associate Professor in Computer Systems & Cloud Architectures. Faculty advisor for Student Innovation Lab.',
+        'Associate Professor of Computer Science | Lab Director',
+        'Universitas Indonesia', 'Computer Science', 'Computer Engineering',
+        NULL, NULL, NULL,
+        NULL, NULL, NULL,
+        'Computer Systems & Architecture', 'LEC-40918', TRUE, ARRAY['Academic Research', 'Master/PhD Guidance', 'Cloud Architecture'], ARRAY['Distributed Systems', 'Cloud Computing', 'Research Methodology'],
+        'VERIFIED'::public.profile_verification_status
+    ),
+    -- Admin Demo Account
+    (
+        'dddddddd-dddd-dddd-dddd-dddddddddddd',
+        'dddddddd-dddd-dddd-dddd-dddddddddddd',
+        'Elena Rostova',
+        'admin@admin.com',
+        'ADMIN',
+        'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=256&auto=format&fit=crop&q=80',
+        'Platform Administrator & Director of University Corporate Partnerships.',
+        'CAMPLY Ecosystem Director & University Partnerships',
+        'Universitas Indonesia', 'Administration', 'Campus Relations',
+        NULL, NULL, NULL,
+        NULL, NULL, NULL,
+        'University Relations', 'ADM-001', FALSE, '{}', ARRAY['Community Management', 'Partnership', 'Governance'],
+        'VERIFIED'::public.profile_verification_status
+    ),
+    -- Additional Alumni
+    (
+        'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+        'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+        'David Chen',
+        'david.chen@alumni.com',
+        'ALUMNI',
+        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256&auto=format&fit=crop&q=80',
+        'Tech Lead at Google Cloud. Former hackathon winner, happy to review resumes and share software engineering insights.',
+        'Staff Software Engineer @ Google • Alum 2019',
+        'Institut Teknologi Bandung', 'Engineering', 'Electrical & Informatics',
+        NULL, NULL, NULL,
+        2019, 'Google', 'Staff Software Engineer',
+        NULL, NULL, TRUE, ARRAY['System Design', 'FAANG Interview Prep', 'Go/Rust', 'Cloud Infrastructure'], ARRAY['Go', 'Kubernetes', 'GCP', 'Distributed Systems'],
+        'VERIFIED'::public.profile_verification_status
+    ),
+    -- Additional Student
+    (
+        'ffffffff-ffff-ffff-ffff-ffffffffffff',
+        'ffffffff-ffff-ffff-ffff-ffffffffffff',
+        'Maya Putri',
+        'maya.putri@student.com',
+        'STUDENT',
+        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=256&auto=format&fit=crop&q=80',
+        'Junior studying Business Economics. Looking for investment banking and management consulting internships.',
+        'Economics Major | President of Finance Student Club',
+        'Universitas Indonesia', 'Business & Economics', 'Finance',
+        'BE-2024-1102', 2024, 2028,
+        NULL, NULL, NULL,
+        NULL, NULL, FALSE, '{}', ARRAY['Financial Modeling', 'Data Analysis', 'Market Research', 'Valuation'],
+        'VERIFIED'::public.profile_verification_status
+    )
+ON CONFLICT (id) DO UPDATE
+SET
+    auth_user_id = EXCLUDED.auth_user_id,
+    full_name = EXCLUDED.full_name,
+    email = EXCLUDED.email,
+    role = EXCLUDED.role,
+    avatar_url = EXCLUDED.avatar_url,
+    bio = EXCLUDED.bio,
+    headline = EXCLUDED.headline,
+    university = EXCLUDED.university,
+    faculty = EXCLUDED.faculty,
+    major = EXCLUDED.major,
+    student_id = EXCLUDED.student_id,
+    enrollment_year = EXCLUDED.enrollment_year,
+    expected_graduation_year = EXCLUDED.expected_graduation_year,
+    graduation_year = EXCLUDED.graduation_year,
+    current_company = EXCLUDED.current_company,
+    current_position = EXCLUDED.current_position,
+    department = EXCLUDED.department,
+    lecturer_id = EXCLUDED.lecturer_id,
+    is_mentor_available = EXCLUDED.is_mentor_available,
+    mentor_expertise = EXCLUDED.mentor_expertise,
+    skills = EXCLUDED.skills,
+    verification_status = EXCLUDED.verification_status,
+    updated_at = NOW();
+
+ALTER TABLE public.profiles ENABLE TRIGGER profiles_prevent_role_escalation;
+
+-- Homepage innovator strip fields.
+UPDATE public.profiles
+SET is_innovator = TRUE,
+    project_title = 'Camply OpenCourse AI',
+    achievement = '1st Place National Campus Hackathon 2026',
+    activity_indicator = '14 events hosted • 28 contributions'
+WHERE email = 'alex.student@student.com';
+
+UPDATE public.profiles
+SET is_innovator = TRUE,
+    project_title = 'APAC Student Design Fellowship',
+    achievement = 'Mentored 45+ UI/UX graduates into global teams',
+    activity_indicator = 'Active Mentor • 12 sessions this month'
+WHERE email = 'sarah.alumni@alumni.com';
+
+UPDATE public.profiles
+SET is_innovator = TRUE,
+    project_title = 'Campus Edge Compute Grid',
+    achievement = 'Published 24 IEEE peer-reviewed papers with students',
+    activity_indicator = 'Lab Director • 6 research grants active'
+WHERE email = 'marcus.lecturer@lecture.com';
+
+UPDATE public.profiles
+SET is_innovator = TRUE,
+    project_title = 'OpenNet Telemetry SDK',
+    achievement = 'ICPC World Finalist & Google Cloud Top Contributor',
+    activity_indicator = '8 technical workshops led'
+WHERE email = 'david.chen@alumni.com';
+
+UPDATE public.profiles
+SET is_innovator = TRUE,
+    project_title = 'ASEAN Youth Micro-Venture Fund',
+    achievement = 'CFA Research Challenge National Finalist',
+    activity_indicator = 'Organized 5 FinTech panels'
+WHERE email = 'maya.putri@student.com';
+
+-- 5. RBAC role assignments, role-specific profiles, and super-admin permissions
+-- Runs when 20261201000000_refine_auth_roles_and_permissions.sql has been applied.
+DO $$
+BEGIN
+  IF to_regclass('public.user_roles') IS NOT NULL THEN
+    INSERT INTO public.user_roles (user_id, role, verification_status, assigned_at, verified_at)
+    VALUES
+      ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'STUDENT', 'APPROVED', NOW(), NOW()),
+      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'ALUMNI', 'APPROVED', NOW(), NOW()),
+      ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'LECTURER', 'APPROVED', NOW(), NOW()),
+      ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'ADMIN', 'APPROVED', NOW(), NOW()),
+      ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'ALUMNI', 'APPROVED', NOW(), NOW()),
+      ('ffffffff-ffff-ffff-ffff-ffffffffffff', 'STUDENT', 'APPROVED', NOW(), NOW())
+    ON CONFLICT (user_id, role) DO UPDATE
+    SET verification_status = 'APPROVED',
+        verified_at = COALESCE(public.user_roles.verified_at, NOW());
+
+    INSERT INTO public.student_profiles (user_id, student_id, faculty, department, enrollment_year, expected_graduation_year)
+    VALUES
+      ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'CS-2023-8891', 'Computer Science', 'Informatics Engineering', 2023, 2027),
+      ('ffffffff-ffff-ffff-ffff-ffffffffffff', 'BE-2024-1102', 'Business & Economics', 'Finance', 2024, 2028)
+    ON CONFLICT (user_id) DO NOTHING;
+
+    INSERT INTO public.alumni_profiles (user_id, alumni_id, nim, faculty, department, graduation_year)
+    VALUES
+      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'ALM-2021-001', NULL, 'Art & Design', 'Visual Communication Design', 2021),
+      ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'ALM-2019-042', NULL, 'Engineering', 'Electrical & Informatics', 2019)
+    ON CONFLICT (user_id) DO NOTHING;
+
+    INSERT INTO public.lecturer_profiles (user_id, lecturer_id, faculty, department)
+    VALUES
+      ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'LEC-40918', 'Computer Science', 'Computer Systems & Architecture')
+    ON CONFLICT (user_id) DO NOTHING;
+
+    INSERT INTO public.admin_permissions (user_id, permission)
+    VALUES
+      ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'admin.dashboard'),
+      ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'admin.manage'),
+      ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'verification.review'),
+      ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'content.moderate'),
+      ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'analytics.read'),
+      ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'settings.manage'),
+      ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'users.read'),
+      ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'users.manage')
+    ON CONFLICT (user_id, permission) DO NOTHING;
+  END IF;
+END $$;
+
+-- 6. Companies
 INSERT INTO public.companies (id, name, logo_url, industry, location, website, description)
 VALUES
-    ('c1111111-1111-1111-1111-111111111111', 'Linear Technologies', 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=128&auto=format&fit=crop&q=80', 'Software & DevTools', 'San Francisco & Remote', 'https://linear.app', 'Building the issue tracking tool you actually enjoy using.'),
-    ('c2222222-2222-2222-2222-222222222222', 'Stripe', 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=128&auto=format&fit=crop&q=80', 'Financial Technology', 'Global / Remote', 'https://stripe.com', 'Financial infrastructure for the internet.'),
-    ('c3333333-3333-3333-3333-333333333333', 'Gojek (GoTo)', 'https://images.unsplash.com/photo-1557804506-669a67965ba0?w=128&auto=format&fit=crop&q=80', 'SuperApp & On-Demand', 'Jakarta, Indonesia', 'https://gojek.com', 'Leading on-demand mobile platform in Southeast Asia.'),
-    ('c4444444-4444-4444-4444-444444444444', 'Traveloka', 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?w=128&auto=format&fit=crop&q=80', 'Travel & Lifestyle Tech', 'Jakarta & Singapore', 'https://traveloka.com', 'Southeast Asia’s leading travel platform.')
+  ('c1111111-1111-1111-1111-111111111111', 'Linear Technologies', 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=128&auto=format&fit=crop&q=80', 'Software & DevTools', 'San Francisco & Remote', 'https://linear.app', 'Building an issue tracking tool for product teams.'),
+  ('c2222222-2222-2222-2222-222222222222', 'Stripe', 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=128&auto=format&fit=crop&q=80', 'Financial Technology', 'Global / Remote', 'https://stripe.com', 'Financial infrastructure for the internet.'),
+  ('c3333333-3333-3333-3333-333333333333', 'Gojek (GoTo)', 'https://images.unsplash.com/photo-1557804506-669a67965ba0?w=128&auto=format&fit=crop&q=80', 'SuperApp & On-Demand', 'Jakarta, Indonesia', 'https://gojek.com', 'On-demand services and digital payments.'),
+  ('c4444444-4444-4444-4444-444444444444', 'Traveloka', 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?w=128&auto=format&fit=crop&q=80', 'Travel & Lifestyle Tech', 'Jakarta & Singapore', 'https://traveloka.com', 'Travel and lifestyle technology services.')
 ON CONFLICT (id) DO NOTHING;
 
--- 6. Events
+-- 7. Events
 INSERT INTO public.events (
     id, organizer_id, title, description, banner_url, category,
     event_date, start_time, end_time, location, is_online, online_link,
@@ -511,7 +601,7 @@ VALUES
     )
 ON CONFLICT (id) DO NOTHING;
 
--- 7. Job vacancies
+-- 8. Job vacancies
 INSERT INTO public.job_vacancies (
     id, company_id, poster_id, title, description, requirements,
     location, employment_type, salary_range, deadline, application_url, status
@@ -549,7 +639,7 @@ VALUES
         'a3333333-3333-3333-3333-333333333333',
         'c3333333-3333-3333-3333-333333333333',
         'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-        'Data Analyst Intern — FinTech Growth',
+        'Data Analyst Intern - FinTech Growth',
         'Analyze campus payment adoption metrics, run SQL queries, and construct visualization dashboards for executive review.',
         ARRAY['SQL proficiency', 'Python or R for exploratory data analysis', 'Familiarity with Tableau or Metabase', 'Strong analytical mindset'],
         'Jakarta HQ (Hybrid)',
@@ -574,3 +664,5 @@ VALUES
         'ACTIVE'
     )
 ON CONFLICT (id) DO NOTHING;
+
+COMMIT;

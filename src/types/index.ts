@@ -2,6 +2,17 @@
 export type EntityId = string;
 export type ISODateString = string;
 export type UserRole = 'STUDENT' | 'ALUMNI' | 'LECTURER' | 'ADMIN';
+export type VerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
+
+export interface UserRoleAssignment {
+  id: string;
+  role: UserRole;
+  verification_status: VerificationStatus;
+  assigned_at: string;
+  verified_at?: string | null;
+  rejection_reason?: string | null;
+}
 
 export const EVENT_CATEGORIES = [
   'Academic',
@@ -26,7 +37,7 @@ export type EventStatus = 'UPCOMING' | 'ONGOING' | 'COMPLETED' | 'CANCELLED';
 export type JobStatus = 'ACTIVE' | 'CLOSED';
 export type MentorshipStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'COMPLETED';
 export type ConnectionStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
-export type VerificationStatus = 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+export type ProfileVerificationStatus = 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
 export type PublicRegistrationRole = Exclude<UserRole, 'ADMIN'>;
 
 export interface ExperienceItem {
@@ -51,6 +62,9 @@ export interface Profile {
   full_name: string;
   email: string;
   role: UserRole;
+  role_verification_status?: VerificationStatus;
+  account_status?: AccountStatus;
+  admin_permissions?: string[];
   avatar_url: string;
   cover_url?: string;
   bio?: string;
@@ -68,6 +82,7 @@ export interface Profile {
   expected_graduation_year?: number;
 
   // Alumni
+  alumni_id?: string;
   graduation_year?: number;
   current_company?: string;
   current_position?: string;
@@ -100,7 +115,7 @@ export interface Profile {
   created_at?: ISODateString;
   updated_at?: ISODateString;
   requested_role?: PublicRegistrationRole;
-  verification_status?: VerificationStatus;
+  verification_status?: ProfileVerificationStatus;
 }
 
 /** Data collected by onboarding. Passwords never belong to a persisted Profile. */
@@ -109,10 +124,12 @@ export interface RegistrationInput {
   email: string;
   password: string;
   role: PublicRegistrationRole;
+  invitationToken?: string;
   university?: string;
   faculty?: string;
   major?: string;
   student_id?: string;
+  alumni_id?: string;
   enrollment_year?: number;
   expected_graduation_year?: number;
   graduation_year?: number;

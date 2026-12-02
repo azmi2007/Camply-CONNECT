@@ -2,6 +2,8 @@
  * Hand-written Supabase contract matching both migrations. Regenerate with
  * `supabase gen types typescript` once the live schema is stable.
  */
+type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
 type Table<Row, Insert> = {
   Row: Row;
   Insert: Insert;
@@ -98,6 +100,7 @@ export type Database = {
           activity_indicator: string | null;
           requested_role: Database['public']['Enums']['user_role'];
           verification_status: Database['public']['Enums']['profile_verification_status'];
+          account_status: Database['public']['Enums']['account_status'];
           created_at: string | null;
           updated_at: string | null;
         },
@@ -137,6 +140,7 @@ export type Database = {
           activity_indicator?: string | null;
           requested_role?: Database['public']['Enums']['user_role'];
           verification_status?: Database['public']['Enums']['profile_verification_status'];
+          account_status?: Database['public']['Enums']['account_status'];
         }
       >;
       connections: Table<
@@ -383,12 +387,287 @@ export type Database = {
         },
         { id?: string; sender_id: string | null; recipient_id: string | null; body: string }
       >;
+      user_roles: Table<
+        {
+          id: string;
+          user_id: string;
+          role: Database['public']['Enums']['app_role'];
+          verification_status: Database['public']['Enums']['verification_status'];
+          assigned_by: string | null;
+          assigned_at: string;
+          verified_by: string | null;
+          verified_at: string | null;
+          rejection_reason: string | null;
+          suspended_by: string | null;
+          suspended_at: string | null;
+          suspension_reason: string | null;
+        },
+        {
+          id?: string;
+          user_id: string;
+          role: Database['public']['Enums']['app_role'];
+          verification_status?: Database['public']['Enums']['verification_status'];
+          assigned_by?: string | null;
+          verified_by?: string | null;
+          verified_at?: string | null;
+          rejection_reason?: string | null;
+          suspended_by?: string | null;
+          suspended_at?: string | null;
+          suspension_reason?: string | null;
+        }
+      >;
+      student_profiles: Table<
+        {
+          user_id: string;
+          student_id: string | null;
+          faculty: string | null;
+          department: string | null;
+          enrollment_year: number | null;
+          expected_graduation_year: number | null;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          user_id: string;
+          student_id?: string | null;
+          faculty?: string | null;
+          department?: string | null;
+          enrollment_year?: number | null;
+          expected_graduation_year?: number | null;
+        }
+      >;
+      alumni_profiles: Table<
+        {
+          user_id: string;
+          alumni_id: string | null;
+          nim: string | null;
+          faculty: string | null;
+          department: string | null;
+          graduation_year: number | null;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          user_id: string;
+          alumni_id?: string | null;
+          nim?: string | null;
+          faculty?: string | null;
+          department?: string | null;
+          graduation_year?: number | null;
+        }
+      >;
+      lecturer_profiles: Table<
+        {
+          user_id: string;
+          lecturer_id: string | null;
+          faculty: string | null;
+          department: string | null;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          user_id: string;
+          lecturer_id?: string | null;
+          faculty?: string | null;
+          department?: string | null;
+        }
+      >;
+      admin_permissions: Table<
+        {
+          id: string;
+          user_id: string;
+          permission: string;
+          granted_by: string | null;
+          granted_at: string;
+        },
+        {
+          id?: string;
+          user_id: string;
+          permission: string;
+          granted_by?: string | null;
+        }
+      >;
+      verification_audit_logs: Table<
+        {
+          id: string;
+          user_role_id: string;
+          actor_id: string;
+          previous_status: Database['public']['Enums']['verification_status'];
+          new_status: Database['public']['Enums']['verification_status'];
+          reason: string | null;
+          created_at: string;
+        },
+        {
+          id?: string;
+          user_role_id: string;
+          actor_id: string;
+          previous_status: Database['public']['Enums']['verification_status'];
+          new_status: Database['public']['Enums']['verification_status'];
+          reason?: string | null;
+        }
+      >;
+      account_status_audit_logs: Table<
+        {
+          id: string;
+          user_id: string;
+          actor_id: string;
+          previous_status: Database['public']['Enums']['account_status'];
+          new_status: Database['public']['Enums']['account_status'];
+          reason: string;
+          created_at: string;
+        },
+        {
+          id?: string;
+          user_id: string;
+          actor_id: string;
+          previous_status: Database['public']['Enums']['account_status'];
+          new_status: Database['public']['Enums']['account_status'];
+          reason: string;
+        }
+      >;
+      lecturer_invitations: Table<
+        {
+          id: string;
+          token_hash: string;
+          intended_role: Database['public']['Enums']['app_role'];
+          invited_email: string | null;
+          created_by: string | null;
+          created_at: string;
+          expires_at: string;
+          used_by: string | null;
+          used_at: string | null;
+          revoked_by: string | null;
+          revoked_at: string | null;
+        },
+        {
+          id?: string;
+          token_hash: string;
+          intended_role?: Database['public']['Enums']['app_role'];
+          invited_email?: string | null;
+          created_by?: string | null;
+          expires_at: string;
+        }
+      >;
+      user_settings: Table<
+        {
+          user_id: string;
+          setting_key: string;
+          setting_value: Json;
+          updated_at: string;
+        },
+        {
+          user_id: string;
+          setting_key: string;
+          setting_value?: Json;
+        }
+      >;
+      auth_identifier_rate_limits: Table<
+        {
+          rate_key_hash: string;
+          window_started_at: string;
+          attempt_count: number;
+        },
+        {
+          rate_key_hash: string;
+          window_started_at?: string;
+          attempt_count?: number;
+        }
+      >;
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      assign_user_role: {
+        Args: {
+          target_user_id: string;
+          requested_role: Database['public']['Enums']['app_role'];
+        };
+        Returns: string;
+      };
+      revoke_user_role: {
+        Args: {
+          target_user_role_id: string;
+          revoke_reason: string;
+        };
+        Returns: undefined;
+      };
+      review_user_role: {
+        Args: {
+          target_user_role_id: string;
+          next_status: Database['public']['Enums']['verification_status'];
+          review_reason?: string | null;
+        };
+        Returns: undefined;
+      };
+      set_account_status: {
+        Args: {
+          target_user_id: string;
+          next_status: Database['public']['Enums']['account_status'];
+          status_reason: string;
+        };
+        Returns: undefined;
+      };
+      update_own_profile: {
+        Args: {
+          requested_role: Database['public']['Enums']['app_role'];
+          profile_updates: Json;
+          identity_updates?: Json;
+        };
+        Returns: undefined;
+      };
+      create_lecturer_invitation: {
+        Args: {
+          invited_email_value?: string | null;
+          valid_for?: string;
+        };
+        Returns: Json;
+      };
+      revoke_lecturer_invitation: {
+        Args: {
+          target_invitation_id: string;
+        };
+        Returns: undefined;
+      };
+      set_admin_permission: {
+        Args: {
+          target_user_id: string;
+          permission_value: string;
+          should_grant: boolean;
+        };
+        Returns: undefined;
+      };
+      consume_identifier_login_attempt: {
+        Args: {
+          rate_key_hash_value: string;
+        };
+        Returns: boolean;
+      };
+      has_active_role: {
+        Args: {
+          required_role: Database['public']['Enums']['app_role'];
+        };
+        Returns: boolean;
+      };
+      has_admin_permission: {
+        Args: {
+          required_permission: string;
+        };
+        Returns: boolean;
+      };
+      current_profile_id: {
+        Args: Record<string, never>;
+        Returns: string | null;
+      };
+      is_admin: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+    };
     Enums: {
       profile_verification_status: 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
       user_role: 'STUDENT' | 'ALUMNI' | 'LECTURER' | 'ADMIN';
+      app_role: 'STUDENT' | 'ALUMNI' | 'LECTURER' | 'ADMIN';
+      verification_status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+      account_status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
       event_category:
         | 'Academic'
         | 'Workshop'

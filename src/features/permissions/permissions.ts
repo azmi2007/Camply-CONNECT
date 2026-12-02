@@ -20,8 +20,11 @@ export type Permission =
   | 'analytics.read.academic'
   | 'analytics.read.full'
   | 'alumni.verify'
-  | 'settings.manage'
+  | 'verification.review'
+  | 'content.moderate'
+  | 'admin.manage'
   | 'admin.dashboard'
+  | 'settings.manage'
   | 'lecturer.dashboard'
   | 'profile.campus'
   | 'mentorship.request'
@@ -29,30 +32,7 @@ export type Permission =
 
 export const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
   ADMIN: new Set<Permission>([
-    'users.read',
-    'users.manage',
-    'events.read',
-    'events.create',
-    'events.update.own',
-    'events.update.any',
-    'events.delete.own',
-    'events.delete.any',
-    'events.moderate',
-    'announcements.read',
-    'announcements.publish',
-    'jobs.read',
-    'jobs.publish',
-    'jobs.update.own',
-    'jobs.moderate',
-    'analytics.read',
-    'analytics.read.academic',
-    'analytics.read.full',
-    'alumni.verify',
-    'settings.manage',
-    'admin.dashboard',
-    'mentorship.request',
-    'connections.create'
-    // Note: ADMIN intentionally does NOT have 'profile.campus'
+    'admin.dashboard'
   ]),
   LECTURER: new Set<Permission>([
     'users.read',
@@ -83,7 +63,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
     'jobs.read',
     'jobs.publish',
     'jobs.update.own',
-    'analytics.read', // Read-only public campus overview
+    'analytics.read',
     'profile.campus',
     'mentorship.request',
     'connections.create'
@@ -103,8 +83,17 @@ export const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
   ])
 };
 
-export function hasPermission(role: UserRole | undefined | null, permission: Permission): boolean {
+export function hasPermission(
+  role: UserRole | undefined | null,
+  permission: Permission,
+  adminPermissions: readonly string[] = []
+): boolean {
   if (!role) return false;
+  if (role === 'ADMIN') {
+    return adminPermissions.includes(permission)
+      || adminPermissions.includes('admin.manage')
+      || (permission === 'users.read' && adminPermissions.includes('users.manage'));
+  }
   return ROLE_PERMISSIONS[role]?.has(permission) ?? false;
 }
 
@@ -134,21 +123,24 @@ export function isReturnRouteAllowed(path: string, role: UserRole | undefined | 
 }
 
 export function canEditEvent(user: Profile | null, event: EventItem): boolean {
-  if (!user) return false;
-  if (hasPermission(user.role, 'events.update.any')) return true;
-  return hasPermission(user.role, 'events.update.own') && event.organizer_id === user.id;
+  if (!user || user.role_verification_status !== 'APPROVED') return false;
+  if (user.role === 'ADMIN' && user.admin_permissions?.includes('content.moderate')) return true;
+  if (hasPermission(user.role, 'events.update.any', user.admin_permissions)) return true;
+  return hasPermission(user.role, 'events.update.own', user.admin_permissions) && event.organizer_id === user.id;
 }
 
 export function canDeleteEvent(user: Profile | null, event: EventItem): boolean {
-  if (!user) return false;
-  if (hasPermission(user.role, 'events.delete.any')) return true;
-  return hasPermission(user.role, 'events.delete.own') && event.organizer_id === user.id;
+  if (!user || user.role_verification_status !== 'APPROVED') return false;
+  if (user.role === 'ADMIN' && user.admin_permissions?.includes('content.moderate')) return true;
+  if (hasPermission(user.role, 'events.delete.any', user.admin_permissions)) return true;
+  return hasPermission(user.role, 'events.delete.own', user.admin_permissions) && event.organizer_id === user.id;
 }
 
 export function canEditJob(user: Profile | null, job: JobVacancy): boolean {
-  if (!user) return false;
-  if (hasPermission(user.role, 'jobs.moderate')) return true;
-  return hasPermission(user.role, 'jobs.update.own') && job.poster_id === user.id;
+  if (!user || user.role_verification_status !== 'APPROVED') return false;
+  if (user.role === 'ADMIN' && user.admin_permissions?.includes('content.moderate')) return true;
+  if (hasPermission(user.role, 'jobs.moderate', user.admin_permissions)) return true;
+  return hasPermission(user.role, 'jobs.update.own', user.admin_permissions) && job.poster_id === user.id;
 }
 
 export function getDefaultDashboardRoute(role: UserRole | undefined | null): string {
@@ -164,4 +156,19 @@ export function getDefaultDashboardRoute(role: UserRole | undefined | null): str
     default:
       return '/login';
   }
+}
+
+export function getAuthorizedDashboardRoute(
+  role: UserRole | undefined | null,
+  adminPermissions: readonly string[] = []
+): string {
+  if (role !== 'ADMIN') return getDefaultDashboardRoute(role);
+  if (adminPermissions.includes('admin.dashboard')) return '/admin';
+  if (adminPermissions.includes('verification.review')) return '/admin/verification';
+  if (adminPermissions.includes('users.read') || adminPermissions.includes('users.manage')) return '/admin/users';
+  if (adminPermissions.includes('content.moderate')) return '/admin/events';
+  if (adminPermissions.includes('analytics.read')) return '/admin/analytics';
+  if (adminPermissions.includes('settings.manage')) return '/admin/settings';
+  if (adminPermissions.includes('admin.manage')) return '/admin';
+  return '/unauthorized';
 }

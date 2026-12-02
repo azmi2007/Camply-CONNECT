@@ -3,13 +3,17 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ShieldAlert, ArrowLeft, Home } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { useAuthStore } from '../../store/useAuthStore';
-import { getDefaultDashboardRoute } from '../../features/permissions/permissions';
+import { getAuthorizedDashboardRoute } from '../../features/permissions/permissions';
 
 export const UnauthorizedPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuthStore();
+  const { user, isAuthenticated, activeRole, adminPermissions } = useAuthStore();
 
-  const homeTarget = isAuthenticated && user ? getDefaultDashboardRoute(user.role) : '/';
+  const resolvedRoute =
+    isAuthenticated && user
+      ? getAuthorizedDashboardRoute(activeRole || user.role, adminPermissions)
+      : '/';
+  const homeTarget = resolvedRoute === '/unauthorized' ? '/' : resolvedRoute;
 
   return (
     <div className="min-h-[calc(100vh-72px)] flex items-center justify-center px-4 py-16">
@@ -18,13 +22,13 @@ export const UnauthorizedPage: React.FC = () => {
           <ShieldAlert className="w-7 h-7" />
         </div>
 
-        <span className="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 block mb-1">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 block mb-1">
           403 • Access Restricted
         </span>
         <h1 className="text-2xl font-extrabold text-[#111111] dark:text-[#F5F5F5] tracking-tight mb-2">
           Unauthorized Access
         </h1>
-        <p className="text-xs sm:text-sm text-[#929292] dark:text-[#A0A0A0] leading-relaxed mb-6">
+        <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed mb-6">
           Your current account permissions do not allow access to this area. Please contact a university administrator if you believe this is an error.
         </p>
 

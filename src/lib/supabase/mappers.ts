@@ -11,9 +11,9 @@ import {
   MentorshipStatus,
   NotificationItem,
   Profile,
+  ProfileVerificationStatus,
   PublicRegistrationRole,
   UserRole,
-  VerificationStatus,
   WorkMode
 } from '../../types';
 import {
@@ -68,7 +68,8 @@ export const toProfile = (row: ProfileRow): Profile => ({
   created_at: row.created_at || undefined,
   updated_at: row.updated_at || undefined,
   requested_role: row.requested_role as PublicRegistrationRole,
-  verification_status: row.verification_status as VerificationStatus
+  verification_status: row.verification_status as ProfileVerificationStatus,
+  account_status: row.account_status || 'ACTIVE'
 });
 
 /** Whitelists profile fields that may be submitted to Supabase. */
