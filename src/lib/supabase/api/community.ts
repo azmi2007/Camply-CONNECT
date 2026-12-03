@@ -78,6 +78,15 @@ export const fetchCommunity = async (currentProfileId?: string): Promise<Communi
     incomingRequests: []
   };
 
+  const rowsOrEmpty = <T>(result: { data: T[] | null; error: { message: string } | null }, label: string): T[] => {
+    if (!result.error) return result.data ?? [];
+    if (result.error.message.includes('permission denied')) {
+      console.warn(`Unable to load ${label}: ${result.error.message}`);
+      return [];
+    }
+    throw new Error(result.error.message);
+  };
+
   const [connectionRows, requestRows, followRows, faculties] = await Promise.all([
     db().from('connections').select('user_id, connected_user_id'),
     db().from('connection_requests').select('*'),
@@ -86,9 +95,9 @@ export const fetchCommunity = async (currentProfileId?: string): Promise<Communi
   ]);
 
   const members = await fetchProfiles(currentProfileId);
-  const connections = rowsOrThrow(connectionRows);
-  const requests = rowsOrThrow(requestRows);
-  const follows = rowsOrThrow(followRows);
+  const connections = rowsOrEmpty(connectionRows, 'connections');
+  const requests = rowsOrEmpty(requestRows, 'connection requests');
+  const follows = rowsOrEmpty(followRows, 'follows');
 
   if (!currentProfileId) {
     return { ...empty, members, faculties };

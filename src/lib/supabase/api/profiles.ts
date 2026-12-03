@@ -51,6 +51,15 @@ const connectedIdsOf = (
     return [];
   });
 
+const rowsOrEmpty = <T>(result: { data: T[] | null; error: { message: string } | null }, label: string): T[] => {
+  if (!result.error) return result.data ?? [];
+  if (result.error.message.includes('permission denied')) {
+    console.warn(`Unable to load ${label}: ${result.error.message}`);
+    return [];
+  }
+  throw new Error(result.error.message);
+};
+
 export const fetchProfiles = async (currentProfileId?: string): Promise<Profile[]> => {
   const [profileRows, connectionRows, followRows] = await Promise.all([
     db().from('profiles').select('*'),
@@ -59,8 +68,8 @@ export const fetchProfiles = async (currentProfileId?: string): Promise<Profile[
   ]);
 
   const profiles = rowsOrThrow(profileRows).map(toProfile);
-  const connections = rowsOrThrow(connectionRows);
-  const follows = rowsOrThrow(followRows);
+  const connections = rowsOrEmpty(connectionRows, 'connections');
+  const follows = rowsOrEmpty(followRows, 'follows');
   const ownConnections = currentProfileId ? connectedIdsOf(currentProfileId, connections) : [];
 
   return profiles.map((profile) => ({
