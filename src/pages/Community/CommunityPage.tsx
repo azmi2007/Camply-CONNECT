@@ -13,19 +13,25 @@ import {
   Sparkles,
   X,
   Users,
-  Building2
+  Building2,
+  Inbox,
+  Clock
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useRequireAuthentication } from '../../features/auth/useRequireAuthentication';
+import { formatRelativeTime } from '../../lib/utils';
 
 type CommunityTab = 'All' | 'STUDENT' | 'ALUMNI' | 'LECTURER' | 'INNOVATORS';
 
 export const CommunityPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { members, sentRequestIds, connectedIds, sendConnectionRequest } = useCommunityStore();
+  const { members, sentRequestIds, connectedIds, incomingRequests, sendConnectionRequest, respondToConnectionRequest } =
+    useCommunityStore();
   const currentUser = useAuthStore((state) => state.user);
   const requireAuthentication = useRequireAuthentication();
+
+  const [respondingId, setRespondingId] = useState<string | null>(null);
 
   const initialFaculty = searchParams.get('faculty') || 'All';
 
@@ -41,6 +47,25 @@ export const CommunityPage: React.FC = () => {
     const paramFac = searchParams.get('faculty');
     if (paramFac) setFacultyFilter(paramFac);
   }, [searchParams]);
+
+  const pendingIncoming = useMemo(
+    () =>
+      incomingRequests.filter(
+        (request) =>
+          request.status === 'PENDING' &&
+          Boolean(currentUser) &&
+          request.receiver_id === currentUser?.id
+      ),
+    [incomingRequests, currentUser]
+  );
+
+  useEffect(() => {
+    if (searchParams.get('requests') === '1' && pendingIncoming.length > 0) {
+      document
+        .getElementById('connection-requests')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [searchParams, pendingIncoming.length]);
 
   const faculties = useMemo(() => {
     const set = new Set<string>(['All', 'Computer Science', 'Engineering', 'Business & Management', 'Communication', 'Design & Creative', 'Medicine & Health', 'Law', 'Economics', 'Social Sciences']);
@@ -154,6 +179,16 @@ export const CommunityPage: React.FC = () => {
     confetti({ particleCount: 40, spread: 60, origin: { y: 0.6 } });
   };
 
+  const handleRespond = async (requestId: string, accept: boolean) => {
+    if (!requireAuthentication()) return;
+    setRespondingId(requestId);
+    const success = await respondToConnectionRequest(requestId, accept);
+    setRespondingId(null);
+    if (success && accept) {
+      confetti({ particleCount: 55, spread: 70, origin: { y: 0.6 } });
+    }
+  };
+
   return (
     <div className="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       {/* Header */}
@@ -179,6 +214,91 @@ export const CommunityPage: React.FC = () => {
           </Button>
         </Link>
       </div>
+
+      {/* Incoming connection requests */}
+      {pendingIncoming.length > 0 && (
+        <section
+          id="connection-requests"
+          className="mb-8 rounded-3xl border border-purple-200 bg-gradient-to-br from-purple-50 via-white to-white p-5 sm:p-6 shadow-xs scroll-mt-24"
+        >
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2">
+              <span className="w-9 h-9 rounded-2xl bg-[#7865F5] text-white flex items-center justify-center">
+                <Inbox className="w-4 h-4" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-[#111111]">Connection requests</h2>
+                <p className="text-[11px] text-[#929292]">
+                  {pendingIncoming.length} waiting for your response
+                </p>
+              </div>
+            </div>
+            <span className="text-xs font-bold text-[#7865F5] bg-white border border-purple-200 px-2.5 py-1 rounded-full">
+              {pendingIncoming.length}
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {pendingIncoming.map((request) => {
+              const sender = request.sender ?? members.find((member) => member.id === request.sender_id);
+              const isResponding = respondingId === request.id;
+              return (
+                <div
+                  key={request.id}
+                  className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-[#EAEAEA] bg-white p-4"
+                >
+                  <img
+                    src={sender?.avatar_url}
+                    alt={sender?.full_name || 'Community member'}
+                    className="w-11 h-11 rounded-xl object-cover border border-neutral-200"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-bold text-[#111111] truncate">
+                        {sender?.full_name || 'Community member'}
+                      </p>
+                      {sender && <RoleBadge role={sender.role} size="sm" />}
+                      <span className="inline-flex items-center gap-1 text-[11px] text-[#929292]">
+                        <Clock className="w-3 h-3" />
+                        {formatRelativeTime(request.created_at)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#929292] mt-0.5 truncate">
+                      {sender?.headline || sender?.faculty || 'Wants to connect with you'}
+                    </p>
+                    {request.note && (
+                      <p className="text-xs text-neutral-600 mt-2 line-clamp-2">
+                        “{request.note}”
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 sm:ml-auto">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      isLoading={isResponding}
+                      disabled={Boolean(respondingId)}
+                      onClick={() => void handleRespond(request.id, false)}
+                    >
+                      Decline
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      icon={<Check className="w-3.5 h-3.5" />}
+                      isLoading={isResponding}
+                      disabled={Boolean(respondingId)}
+                      onClick={() => void handleRespond(request.id, true)}
+                    >
+                      Accept
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Category Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4">

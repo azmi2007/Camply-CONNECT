@@ -1582,3 +1582,344 @@ GRANT EXECUTE ON FUNCTION public.has_admin_permission(TEXT) TO anon;
 GRANT EXECUTE ON FUNCTION public.has_active_role(public.app_role) TO anon;
 
 COMMIT;
+
+
+-- Connection and follow lifecycle notifications.
+-- The notifications table is read/update-only for clients, so creation happens
+-- inside SECURITY DEFINER trigger functions owned by the migration role.
+
+BEGIN;
+
+-- 1. Connection requests notify the receiver; responses notify the sender.
+CREATE OR REPLACE FUNCTION public.notify_connection_request_event()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  actor_name TEXT;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.sender_id IS NULL
+      OR NEW.receiver_id IS NULL
+      OR NEW.sender_id = NEW.receiver_id THEN
+      RETURN NEW;
+    END IF;
+
+    SELECT COALESCE(NULLIF(trim(p.full_name), ''), 'A CAMPLY member')
+      INTO actor_name
+      FROM public.profiles p
+      WHERE p.id = NEW.sender_id;
+
+    INSERT INTO public.notifications (user_id, title, message, type, link, is_read)
+    VALUES (
+      NEW.receiver_id,
+      'New connection request',
+      COALESCE(actor_name, 'A CAMPLY member') || ' wants to connect with you.',
+      'CONNECTION',
+      '/community?requests=1',
+      false
+    );
+
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE'
+    AND OLD.status = 'PENDING'
+    AND NEW.status IS DISTINCT FROM OLD.status
+    AND NEW.sender_id IS NOT NULL
+    AND NEW.receiver_id IS NOT NULL
+    AND NEW.sender_id <> NEW.receiver_id THEN
+    SELECT COALESCE(NULLIF(trim(p.full_name), ''), 'A CAMPLY member')
+      INTO actor_name
+      FROM public.profiles p
+      WHERE p.id = NEW.receiver_id;
+
+    IF NEW.status = 'ACCEPTED' THEN
+      INSERT INTO public.notifications (user_id, title, message, type, link, is_read)
+      VALUES (
+        NEW.sender_id,
+        'Connection request accepted',
+        COALESCE(actor_name, 'A CAMPLY member') || ' accepted your connection request.',
+        'CONNECTION',
+        '/profile/' || NEW.receiver_id,
+        false
+      );
+    ELSIF NEW.status = 'REJECTED' THEN
+      INSERT INTO public.notifications (user_id, title, message, type, link, is_read)
+      VALUES (
+        NEW.sender_id,
+        'Connection request declined',
+        COALESCE(actor_name, 'A CAMPLY member') || ' declined your connection request.',
+        'CONNECTION',
+        '/community',
+        false
+      );
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.notify_connection_request_event() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS connection_request_notifications ON public.connection_requests;
+CREATE TRIGGER connection_request_notifications
+  AFTER INSERT OR UPDATE OF status ON public.connection_requests
+  FOR EACH ROW
+  EXECUTE FUNCTION public.notify_connection_request_event();
+
+-- 2. New followers notify the followed member.
+CREATE OR REPLACE FUNCTION public.notify_new_follower()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  actor_name TEXT;
+BEGIN
+  IF NEW.follower_id IS NULL
+    OR NEW.following_id IS NULL
+    OR NEW.follower_id = NEW.following_id THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT COALESCE(NULLIF(trim(p.full_name), ''), 'A CAMPLY member')
+    INTO actor_name
+    FROM public.profiles p
+    WHERE p.id = NEW.follower_id;
+
+  INSERT INTO public.notifications (user_id, title, message, type, link, is_read)
+  VALUES (
+    NEW.following_id,
+    'New follower',
+    COALESCE(actor_name, 'A CAMPLY member') || ' started following you.',
+    'CONNECTION',
+    '/profile/' || NEW.follower_id,
+    false
+  );
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.notify_new_follower() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS follow_notifications ON public.follows;
+CREATE TRIGGER follow_notifications
+  AFTER INSERT ON public.follows
+  FOR EACH ROW
+  EXECUTE FUNCTION public.notify_new_follower();
+
+-- 3. Admins connect and follow like every other role.
+DROP POLICY IF EXISTS connection_requests_insert_sender ON public.connection_requests;
+CREATE POLICY connection_requests_insert_sender ON public.connection_requests
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    sender_id = auth.uid()
+    AND receiver_id <> auth.uid()
+    AND (
+      public.has_active_role('STUDENT')
+      OR public.has_active_role('ALUMNI')
+      OR public.has_active_role('LECTURER')
+      OR public.has_active_role('ADMIN')
+    )
+  );
+
+-- 4. Follows and messages were missing from the hardened policy set.
+ALTER TABLE public.follows ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS follows_read_authenticated ON public.follows;
+CREATE POLICY follows_read_authenticated ON public.follows
+  FOR SELECT TO anon, authenticated USING (true);
+DROP POLICY IF EXISTS follows_insert_self ON public.follows;
+CREATE POLICY follows_insert_self ON public.follows
+  FOR INSERT TO authenticated
+  WITH CHECK (follower_id = auth.uid() AND following_id <> auth.uid());
+DROP POLICY IF EXISTS follows_delete_self ON public.follows;
+CREATE POLICY follows_delete_self ON public.follows
+  FOR DELETE TO authenticated
+  USING (follower_id = auth.uid());
+REVOKE ALL ON public.follows FROM anon, authenticated;
+GRANT SELECT ON public.follows TO anon, authenticated;
+GRANT INSERT, DELETE ON public.follows TO authenticated;
+
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS messages_read_participant ON public.messages;
+CREATE POLICY messages_read_participant ON public.messages
+  FOR SELECT TO authenticated
+  USING (sender_id = auth.uid() OR recipient_id = auth.uid());
+DROP POLICY IF EXISTS messages_insert_sender ON public.messages;
+CREATE POLICY messages_insert_sender ON public.messages
+  FOR INSERT TO authenticated
+  WITH CHECK (sender_id = auth.uid() AND recipient_id <> auth.uid());
+DROP POLICY IF EXISTS messages_update_recipient ON public.messages;
+CREATE POLICY messages_update_recipient ON public.messages
+  FOR UPDATE TO authenticated
+  USING (recipient_id = auth.uid())
+  WITH CHECK (recipient_id = auth.uid());
+REVOKE ALL ON public.messages FROM anon, authenticated;
+GRANT SELECT, INSERT ON public.messages TO authenticated;
+GRANT UPDATE (is_read) ON public.messages TO authenticated;
+
+-- 5. Notifications are delivered by triggers above, so clients stay read-only.
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS notifications_read_owner ON public.notifications;
+CREATE POLICY notifications_read_owner ON public.notifications
+  FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+DROP POLICY IF EXISTS notifications_update_owner ON public.notifications;
+CREATE POLICY notifications_update_owner ON public.notifications
+  FOR UPDATE TO authenticated
+  USING (user_id = auth.uid())
+  WITH CHECK (user_id = auth.uid());
+REVOKE ALL ON public.notifications FROM anon, authenticated;
+GRANT SELECT ON public.notifications TO authenticated;
+GRANT UPDATE (is_read) ON public.notifications TO authenticated;
+
+-- 6. Stream the affected tables so the recipient sees the request immediately.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = 'notifications'
+    ) THEN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.notifications;
+    END IF;
+
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = 'connection_requests'
+    ) THEN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.connection_requests;
+    END IF;
+
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = 'connections'
+    ) THEN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.connections;
+    END IF;
+
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = 'follows'
+    ) THEN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.follows;
+    END IF;
+  END IF;
+END;
+$$;
+
+COMMIT;
+
+-- Live network data for profile pages.
+-- Connection rows are public to signed-in members so a profile can list everyone
+-- connected to it, including connections made from other accounts.
+
+CREATE OR REPLACE FUNCTION public.get_profile_network(target_profile_id UUID)
+RETURNS TABLE (related_profile_id UUID, relation TEXT)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  WITH target_connections AS (
+    SELECT CASE
+      WHEN c.user_id = target_profile_id THEN c.connected_user_id
+      ELSE c.user_id
+    END AS related_profile_id
+    FROM public.connections c
+    WHERE c.user_id = target_profile_id
+      OR c.connected_user_id = target_profile_id
+  ),
+  viewer_connections AS (
+    SELECT CASE
+      WHEN c.user_id = auth.uid() THEN c.connected_user_id
+      ELSE c.user_id
+    END AS related_profile_id
+    FROM public.connections c
+    WHERE c.user_id = auth.uid()
+      OR c.connected_user_id = auth.uid()
+  ),
+  target_following AS (
+    SELECT f.following_id AS related_profile_id
+    FROM public.follows f
+    WHERE f.follower_id = target_profile_id
+  ),
+  target_followers AS (
+    SELECT f.follower_id AS related_profile_id
+    FROM public.follows f
+    WHERE f.following_id = target_profile_id
+  ),
+  mutual_connections AS (
+    SELECT tc.related_profile_id
+    FROM target_connections tc
+    JOIN viewer_connections vc ON vc.related_profile_id = tc.related_profile_id
+    UNION
+    SELECT auth.uid()
+    WHERE EXISTS (
+      SELECT 1
+      FROM viewer_connections vc
+      WHERE vc.related_profile_id = target_profile_id
+    )
+  )
+  SELECT tc.related_profile_id, 'CONNECTION'
+  FROM target_connections tc
+  WHERE tc.related_profile_id IS NOT NULL
+  UNION ALL
+  SELECT tf.related_profile_id, 'FOLLOWING'
+  FROM target_following tf
+  WHERE target_profile_id = auth.uid()
+    AND tf.related_profile_id IS NOT NULL
+  UNION ALL
+  SELECT tf.related_profile_id, 'FOLLOWER'
+  FROM target_followers tf
+  WHERE target_profile_id = auth.uid()
+    AND tf.related_profile_id IS NOT NULL
+  UNION ALL
+  SELECT mc.related_profile_id, 'MUTUAL'
+  FROM mutual_connections mc
+  WHERE mc.related_profile_id IS NOT NULL;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_profile_network(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_profile_network(UUID) TO authenticated;
+
+-- Return every account connected to a profile, regardless of who is viewing.
+-- Used by the mutual/connection list on profile pages.
+
+CREATE OR REPLACE FUNCTION public.get_profile_connections(target_profile_id UUID)
+RETURNS TABLE (related_profile_id UUID)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  WITH target_connections AS (
+    SELECT CASE
+      WHEN c.user_id = target_profile_id THEN c.connected_user_id
+      ELSE c.user_id
+    END AS related_profile_id
+    FROM public.connections c
+    WHERE c.user_id = target_profile_id
+      OR c.connected_user_id = target_profile_id
+  )
+  SELECT tc.related_profile_id
+  FROM target_connections tc
+  WHERE tc.related_profile_id IS NOT NULL;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_profile_connections(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_profile_connections(UUID) TO authenticated;

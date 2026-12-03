@@ -4,6 +4,7 @@ import { useCareerStore } from '../../store/useCareerStore';
 import { useCommunityStore } from '../../store/useCommunityStore';
 import { useEventStore } from '../../store/useEventStore';
 import { useMentorshipStore } from '../../store/useMentorshipStore';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
 
 const reloadDomainStores = async () =>
   Promise.all([
@@ -14,6 +15,8 @@ const reloadDomainStores = async () =>
   ]);
 
 export const DataBootstrap = () => {
+  const userId = useAuthStore((state) => state.user?.id);
+
   useEffect(() => {
     void reloadDomainStores();
 
@@ -27,6 +30,69 @@ export const DataBootstrap = () => {
       unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !userId) return;
+    const client = supabase;
+
+    const channel = client
+      .channel(`community-live:${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        () => {
+          void useCommunityStore.getState().refreshNotifications();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'connection_requests',
+          filter: `receiver_id=eq.${userId}`
+        },
+        () => {
+          void useCommunityStore.getState().loadCommunity();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'connections',
+          filter: `connected_user_id=eq.${userId}`
+        },
+        () => {
+          void useCommunityStore.getState().loadCommunity();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'connections',
+          filter: `user_id=eq.${userId}`
+        },
+        () => {
+          void useCommunityStore.getState().loadCommunity();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'follows', filter: `follower_id=eq.${userId}` },
+        () => {
+          void useCommunityStore.getState().loadCommunity();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [userId]);
 
   return null;
 };

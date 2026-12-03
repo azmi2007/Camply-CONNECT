@@ -104,7 +104,9 @@ export const AlumniCard: React.FC<AlumniCardProps> = ({ alumni, onSelect }) => {
       {/* Footer with Connect Action */}
       <div className="pt-4 mt-4 border-t border-neutral-100 flex items-center justify-between">
         <span className="text-[11px] text-neutral-400 font-medium">
-          {alumni.mutual_connections || 12} mutual connections
+          {alumni.mutual_connections != null
+            ? `${alumni.mutual_connections} mutual connection${alumni.mutual_connections === 1 ? '' : 's'}`
+            : null}
         </span>
 
         {isSelf ? (

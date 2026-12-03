@@ -109,7 +109,11 @@ export const fetchCommunity = async (currentProfileId?: string): Promise<Communi
       .select('*')
       .or(`sender_id.eq.${currentProfileId},recipient_id.eq.${currentProfileId}`)
       .order('created_at', { ascending: true }),
-    db().from('notifications').select('*').eq('user_id', currentProfileId)
+    db()
+      .from('notifications')
+      .select('*')
+      .eq('user_id', currentProfileId)
+      .order('created_at', { ascending: false })
   ]);
 
   const profilesById = new Map(members.map((member) => [member.id, member]));
@@ -124,13 +128,13 @@ export const fetchCommunity = async (currentProfileId?: string): Promise<Communi
     followingIds: follows
       .filter((row) => row.follower_id === currentProfileId && row.following_id)
       .flatMap((row) => [row.following_id as string]),
-    messages: rowsOrThrow(messageRows).map((row) => ({
+    messages: rowsOrEmpty(messageRows, 'messages').map((row) => ({
       id: row.id,
       recipientId: row.recipient_id || '',
       text: row.body,
       sentAt: formatSentAt(row.created_at)
     })),
-    notifications: rowsOrThrow(notificationRows).map(toNotification),
+    notifications: rowsOrEmpty(notificationRows, 'notifications').map(toNotification),
     incomingRequests: requests
       .filter((row) => row.receiver_id === currentProfileId && row.status === 'PENDING')
       .map((row) =>
@@ -143,45 +147,66 @@ export const fetchCommunity = async (currentProfileId?: string): Promise<Communi
   };
 };
 
+export const fetchNotifications = async (
+  currentProfileId: string
+): Promise<NotificationItem[]> => {
+  const { data, error } = await db()
+    .from('notifications')
+    .select('*')
+    .eq('user_id', currentProfileId)
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(toNotification);
+};
+
 export const sendConnectionRequest = async (
   senderId: string,
-  receiverId: string
+  receiverId: string,
+  note?: string
 ): Promise<void> => {
   const { error } = await db().from('connection_requests').insert({
     sender_id: senderId,
     receiver_id: receiverId,
-    status: 'PENDING'
+    status: 'PENDING',
+    note: note ?? null
   });
   if (error) throw new Error(error.message);
 };
 
-export const acceptConnection = async (
-  currentProfileId: string,
-  senderId: string
-): Promise<void> => {
-  const { data: requests, error: findError } = await db()
+export const respondToConnectionRequest = async (
+  requestId: string,
+  receiverId: string,
+  accept: boolean
+): Promise<{ status: 'ACCEPTED' | 'REJECTED'; senderId: string }> => {
+  const { data: request, error: findError } = await db()
     .from('connection_requests')
-    .select('id')
-    .eq('sender_id', senderId)
-    .eq('receiver_id', currentProfileId)
-    .eq('status', 'PENDING')
-    .limit(1);
+    .select('id, sender_id, status')
+    .eq('id', requestId)
+    .eq('receiver_id', receiverId)
+    .maybeSingle();
   if (findError) throw new Error(findError.message);
+  if (!request) throw new Error('This connection request is no longer available.');
+  if (request.status !== 'PENDING') {
+    throw new Error('This connection request has already been handled.');
+  }
+  if (!request.sender_id) throw new Error('This connection request is missing a sender.');
 
-  const request = requests?.[0];
-  if (request) {
-    const { error: updateError } = await db()
-      .from('connection_requests')
-      .update({ status: 'ACCEPTED' })
-      .eq('id', request.id);
-    if (updateError) throw new Error(updateError.message);
+  const status = accept ? 'ACCEPTED' : 'REJECTED';
+  const { error: updateError } = await db()
+    .from('connection_requests')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', requestId);
+  if (updateError) throw new Error(updateError.message);
+
+  if (accept) {
+    const { error: insertError } = await db().from('connections').upsert(
+      { user_id: request.sender_id, connected_user_id: receiverId },
+      { onConflict: 'user_id,connected_user_id', ignoreDuplicates: true }
+    );
+    if (insertError) throw new Error(insertError.message);
   }
 
-  const { error: insertError } = await db().from('connections').upsert(
-    { user_id: senderId, connected_user_id: currentProfileId },
-    { onConflict: 'user_id,connected_user_id', ignoreDuplicates: true }
-  );
-  if (insertError) throw new Error(insertError.message);
+  return { status, senderId: request.sender_id };
 };
 
 export const toggleFollow = async (

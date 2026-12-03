@@ -126,9 +126,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({
               className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-neutral-500 transition-colors hover:text-[#7865F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7865F5] dark:hover:text-[#A99BFF]"
             >
               {showPassword ? (
-                <EyeOff aria-hidden="true" className="h-4 w-4" />
-              ) : (
                 <Eye aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <EyeOff aria-hidden="true" className="h-4 w-4" />
               )}
             </button>
           </div>

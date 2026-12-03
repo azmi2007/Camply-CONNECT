@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -20,6 +20,9 @@ import { RoleBadge } from '../../components/ui/RoleBadge';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { useRequireAuthentication } from '../../features/auth/useRequireAuthentication';
+import { fetchProfileConnections, fetchProfileNetwork } from '../../lib/supabase/api';
+import type { ProfileNetwork } from '../../lib/supabase/api';
+import { isSupabaseConfigured } from '../../lib/supabase/client';
 import confetti from 'canvas-confetti';
 
 export const AlumniProfilePage: React.FC = () => {
@@ -31,6 +34,7 @@ export const AlumniProfilePage: React.FC = () => {
     connectedIds,
     followingIds,
     messages,
+    isLoading,
     sendConnectionRequest,
     toggleFollow,
     sendMessageToMember
@@ -42,8 +46,72 @@ export const AlumniProfilePage: React.FC = () => {
   const [isMutualModalOpen, setIsMutualModalOpen] = useState(false);
   const [messageText, setMessageText] = useState('');
   const [messageSentNotice, setMessageSentNotice] = useState(false);
+  const [network, setNetwork] = useState<ProfileNetwork | null>(null);
+  const [profileConnectionIds, setProfileConnectionIds] = useState<string[]>([]);
+  const [isNetworkLoading, setIsNetworkLoading] = useState(false);
+  const [isProfileConnectionsLoading, setIsProfileConnectionsLoading] = useState(false);
 
   const profile = members.find((m) => m.id === id);
+
+  useEffect(() => {
+    if (!profile?.id || !currentUser?.id) {
+      setNetwork(null);
+      setProfileConnectionIds([]);
+      return;
+    }
+
+    if (!isSupabaseConfigured) {
+      const connectionIds = connectedIds.filter((memberId) => memberId !== profile.id);
+      setNetwork({
+        connections: connectionIds,
+        following: followingIds.filter((memberId) => memberId !== profile.id),
+        followers: [],
+        mutual: []
+      });
+      setProfileConnectionIds(connectionIds);
+      return;
+    }
+
+    let cancelled = false;
+    setIsNetworkLoading(true);
+    setIsProfileConnectionsLoading(true);
+
+    fetchProfileNetwork(profile.id)
+      .then((result) => {
+        if (!cancelled) setNetwork(result);
+      })
+      .catch((error) => {
+        console.error('Unable to load the profile network:', error);
+        if (!cancelled) setNetwork(null);
+      })
+      .finally(() => {
+        if (!cancelled) setIsNetworkLoading(false);
+      });
+
+    fetchProfileConnections(profile.id)
+      .then((connectionIds) => {
+        if (!cancelled) setProfileConnectionIds(connectionIds);
+      })
+      .catch((error) => {
+        console.error('Unable to load the profile connections:', error);
+        if (!cancelled) setProfileConnectionIds([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsProfileConnectionsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id, currentUser?.id, connectedIds, followingIds]);
+
+  if (!profile && isLoading) {
+    return (
+      <div className="py-20 max-w-3xl mx-auto px-4 text-center">
+        <p className="text-sm font-semibold text-[#929292]">Loading profile…</p>
+      </div>
+    );
+  }
 
   if (!profile) {
     return (
@@ -64,7 +132,22 @@ export const AlumniProfilePage: React.FC = () => {
   const isFollowing = followingIds.includes(profile.id);
   const isOwnProfile = currentUser?.id === profile.id;
 
-  const mutualMembers = members.filter((m) => m.id !== profile.id).slice(0, 4);
+  const followingMembers = members.filter(
+    (member) => followingIds.includes(member.id) && member.id !== profile.id
+  );
+  const connectionMembers = members.filter(
+    (member) => connectedIds.includes(member.id) && member.id !== profile.id
+  );
+  const otherProfileConnectionIds =
+    profileConnectionIds.length > 0 ? profileConnectionIds : network?.connections ?? [];
+  const mutualMembers = members.filter((member) => {
+    if (member.id === profile.id) return false;
+    if (isOwnProfile) return connectedIds.includes(member.id);
+    if (otherProfileConnectionIds.length > 0) {
+      return otherProfileConnectionIds.includes(member.id);
+    }
+    return isConnected && member.id === currentUser?.id;
+  });
   const conversationMessages = messages.filter((m) => m.recipientId === profile.id);
 
   const handleConnect = () => {
@@ -177,6 +260,7 @@ export const AlumniProfilePage: React.FC = () => {
                     variant={isFollowing ? 'accent' : 'outline'}
                     size="md"
                     onClick={() => {
+                      if (isOwnProfile) return;
                       if (requireAuthentication()) toggleFollow(profile.id);
                     }}
                   >
@@ -204,14 +288,20 @@ export const AlumniProfilePage: React.FC = () => {
                 {profile.location}
               </span>
             )}
-            {!isOwnProfile && (
-              <button
-                onClick={() => setIsMutualModalOpen(true)}
-                className="text-[#7865F5] font-semibold hover:underline flex items-center gap-1"
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>{profile.mutual_connections || 14} mutual connections</span>
-              </button>
+            {!isOwnProfile && currentUser && (
+              isNetworkLoading || isProfileConnectionsLoading ? (
+                <span className="text-neutral-400 font-medium">Loading network…</span>
+              ) : (
+                <button
+                  onClick={() => setIsMutualModalOpen(true)}
+                  className="text-[#7865F5] font-semibold hover:underline flex items-center gap-1"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>
+                    {mutualMembers.length} mutual connection{mutualMembers.length === 1 ? '' : 's'}
+                  </span>
+                </button>
+              )
             )}
           </div>
         </div>
@@ -307,6 +397,89 @@ export const AlumniProfilePage: React.FC = () => {
 
         {/* Right Sidebar: Skills, Links, Mentorship */}
         <div className="lg:col-span-4 flex flex-col gap-6">
+          {isOwnProfile && (
+            <div className="bg-white rounded-3xl border border-[#EAEAEA] p-6 shadow-xs">
+              <div className="flex items-center gap-2 mb-4">
+                <Users className="w-4 h-4 text-[#7865F5]" />
+                <h3 className="text-sm font-extrabold text-[#111111]">Your Network</h3>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="text-xs font-bold text-neutral-700">Mutual connections</h4>
+                  <span className="text-[11px] font-bold text-[#7865F5] bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full">
+                    {connectionMembers.length}
+                  </span>
+                </div>
+                {connectionMembers.length > 0 ? (
+                  <div className="flex flex-col gap-2 max-h-56 overflow-y-auto pr-1">
+                    {connectionMembers.map((member) => (
+                      <Link
+                        key={member.id}
+                        to={member.role === 'ALUMNI' ? `/alumni/${member.id}` : `/profile/${member.id}`}
+                        className="flex items-center justify-between gap-2 p-2 rounded-xl border border-[#EAEAEA] hover:border-neutral-300 hover:bg-[#F8F8F8] transition-all"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <img
+                            src={member.avatar_url}
+                            alt={member.full_name}
+                            className="w-8 h-8 rounded-lg object-cover shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-[#111111] truncate">{member.full_name}</p>
+                            <p className="text-[10px] text-[#929292] truncate">{member.headline}</p>
+                          </div>
+                        </div>
+                        <RoleBadge role={member.role} size="sm" showDot={false} />
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-[#929292]">
+                    No mutual connections yet. Start connecting with the community.
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-5 pt-5 border-t border-neutral-100">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="text-xs font-bold text-neutral-700">Following</h4>
+                  <span className="text-[11px] font-bold text-[#7865F5] bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full">
+                    {followingMembers.length}
+                  </span>
+                </div>
+                {followingMembers.length > 0 ? (
+                  <div className="flex flex-col gap-2 max-h-56 overflow-y-auto pr-1">
+                    {followingMembers.map((member) => (
+                      <Link
+                        key={member.id}
+                        to={member.role === 'ALUMNI' ? `/alumni/${member.id}` : `/profile/${member.id}`}
+                        className="flex items-center justify-between gap-2 p-2 rounded-xl border border-[#EAEAEA] hover:border-neutral-300 hover:bg-[#F8F8F8] transition-all"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <img
+                            src={member.avatar_url}
+                            alt={member.full_name}
+                            className="w-8 h-8 rounded-lg object-cover shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-[#111111] truncate">{member.full_name}</p>
+                            <p className="text-[10px] text-[#929292] truncate">{member.headline}</p>
+                          </div>
+                        </div>
+                        <RoleBadge role={member.role} size="sm" showDot={false} />
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-[#929292]">
+                    You are not following anyone yet.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Skills */}
           {profile.skills && profile.skills.length > 0 && (
             <div className="bg-white rounded-3xl border border-[#EAEAEA] p-6 shadow-xs">
@@ -423,28 +596,34 @@ export const AlumniProfilePage: React.FC = () => {
       <Modal
         isOpen={isMutualModalOpen}
         onClose={() => setIsMutualModalOpen(false)}
-        title="Mutual Campus Connections"
-        description={`You and ${profile.full_name} share ${profile.mutual_connections || 14} connections.`}
+        title="Campus Connections"
+        description={`${profile.full_name} has ${mutualMembers.length} connection${mutualMembers.length === 1 ? '' : 's'} on CAMPLY.`}
         maxWidth="md"
       >
-        <div className="flex flex-col gap-3">
-          {mutualMembers.map((m) => (
-            <Link
-              key={m.id}
-              to={m.role === 'ALUMNI' ? `/alumni/${m.id}` : `/profile/${m.id}`}
-              onClick={() => setIsMutualModalOpen(false)}
-              className="flex items-center justify-between p-3 rounded-2xl border border-[#EAEAEA] hover:border-neutral-300 hover:bg-[#F8F8F8] transition-all"
-            >
-              <div className="flex items-center gap-3">
-                <img src={m.avatar_url} alt={m.full_name} className="w-10 h-10 rounded-xl object-cover" />
-                <div>
-                  <h5 className="font-bold text-xs text-[#111111]">{m.full_name}</h5>
-                  <p className="text-[11px] text-[#929292] line-clamp-1">{m.headline}</p>
+        <div className="flex flex-col gap-3 max-h-[60vh] overflow-y-auto pr-1">
+          {mutualMembers.length === 0 ? (
+            <p className="text-xs text-[#929292] text-center py-4">
+              {profile.full_name} has no connections on CAMPLY yet.
+            </p>
+          ) : (
+            mutualMembers.map((m) => (
+              <Link
+                key={m.id}
+                to={m.role === 'ALUMNI' ? `/alumni/${m.id}` : `/profile/${m.id}`}
+                onClick={() => setIsMutualModalOpen(false)}
+                className="flex items-center justify-between p-3 rounded-2xl border border-[#EAEAEA] hover:border-neutral-300 hover:bg-[#F8F8F8] transition-all"
+              >
+                <div className="flex items-center gap-3">
+                  <img src={m.avatar_url} alt={m.full_name} className="w-10 h-10 rounded-xl object-cover" />
+                  <div>
+                    <h5 className="font-bold text-xs text-[#111111]">{m.full_name}</h5>
+                    <p className="text-[11px] text-[#929292] line-clamp-1">{m.headline}</p>
+                  </div>
                 </div>
-              </div>
-              <RoleBadge role={m.role} size="sm" showDot={false} />
-            </Link>
-          ))}
+                <RoleBadge role={m.role} size="sm" showDot={false} />
+              </Link>
+            ))
+          )}
         </div>
       </Modal>
     </div>

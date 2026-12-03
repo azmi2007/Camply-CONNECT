@@ -60,6 +60,28 @@ const rowsOrEmpty = <T>(result: { data: T[] | null; error: { message: string } |
   throw new Error(result.error.message);
 };
 
+type ConnectionRow = { user_id: string | null; connected_user_id: string | null };
+type FollowRow = { follower_id: string | null; following_id: string | null };
+
+const withConnectionStats = (
+  profile: Profile,
+  connections: ConnectionRow[],
+  follows: FollowRow[],
+  currentProfileId?: string
+): Profile => {
+  const ownConnections = currentProfileId
+    ? connectedIdsOf(currentProfileId, connections)
+    : null;
+  return {
+    ...profile,
+    connections_count: connectedIdsOf(profile.id, connections).length,
+    followers_count: follows.filter((follow) => follow.following_id === profile.id).length,
+    mutual_connections: ownConnections
+      ? connectedIdsOf(profile.id, connections).filter((id) => ownConnections.includes(id)).length
+      : undefined
+  };
+};
+
 export const fetchProfiles = async (currentProfileId?: string): Promise<Profile[]> => {
   const [profileRows, connectionRows, followRows] = await Promise.all([
     db().from('profiles').select('*'),
@@ -70,16 +92,85 @@ export const fetchProfiles = async (currentProfileId?: string): Promise<Profile[
   const profiles = rowsOrThrow(profileRows).map(toProfile);
   const connections = rowsOrEmpty(connectionRows, 'connections');
   const follows = rowsOrEmpty(followRows, 'follows');
-  const ownConnections = currentProfileId ? connectedIdsOf(currentProfileId, connections) : [];
 
-  return profiles.map((profile) => ({
-    ...profile,
-    connections_count: connectedIdsOf(profile.id, connections).length,
-    followers_count: follows.filter((follow) => follow.following_id === profile.id).length,
-    mutual_connections: currentProfileId
-      ? connectedIdsOf(profile.id, connections).filter((id) => ownConnections.includes(id)).length
-      : undefined
-  }));
+  return profiles.map((profile) =>
+    withConnectionStats(profile, connections, follows, currentProfileId)
+  );
+};
+
+export const fetchProfileById = async (
+  profileId: string,
+  currentProfileId?: string
+): Promise<Profile | null> => {
+  const [profileResult, connectionRows, followRows] = await Promise.all([
+    db().from('profiles').select('*').eq('id', profileId).maybeSingle(),
+    db().from('connections').select('user_id, connected_user_id'),
+    db().from('follows').select('follower_id, following_id')
+  ]);
+
+  if (profileResult.error) throw new Error(profileResult.error.message);
+  if (!profileResult.data) return null;
+
+  const connections = rowsOrEmpty(connectionRows, 'connections');
+  const follows = rowsOrEmpty(followRows, 'follows');
+
+  return withConnectionStats(
+    toProfile(profileResult.data),
+    connections,
+    follows,
+    currentProfileId
+  );
+};
+
+export type ProfileNetworkRelation = 'CONNECTION' | 'FOLLOWING' | 'FOLLOWER' | 'MUTUAL';
+
+export interface ProfileNetwork {
+  connections: string[];
+  following: string[];
+  followers: string[];
+  mutual: string[];
+}
+
+export const fetchProfileConnections = async (profileId: string): Promise<string[]> => {
+  const { data, error } = await db().rpc('get_profile_connections', {
+    target_profile_id: profileId
+  });
+  if (error) throw new Error(error.message);
+
+  return Array.from(
+    new Set(
+      (data ?? []).flatMap((row) =>
+        row.related_profile_id ? [row.related_profile_id] : []
+      )
+    )
+  );
+};
+
+export const fetchProfileNetwork = async (profileId: string): Promise<ProfileNetwork> => {
+  const { data, error } = await db().rpc('get_profile_network', {
+    target_profile_id: profileId
+  });
+  if (error) throw new Error(error.message);
+
+  const network: ProfileNetwork = { connections: [], following: [], followers: [], mutual: [] };
+  for (const row of data ?? []) {
+    if (!row.related_profile_id) continue;
+    switch (row.relation as ProfileNetworkRelation) {
+      case 'CONNECTION':
+        network.connections.push(row.related_profile_id);
+        break;
+      case 'FOLLOWING':
+        network.following.push(row.related_profile_id);
+        break;
+      case 'FOLLOWER':
+        network.followers.push(row.related_profile_id);
+        break;
+      case 'MUTUAL':
+        network.mutual.push(row.related_profile_id);
+        break;
+    }
+  }
+  return network;
 };
 
 export const fetchProfileByAuthUserId = async (authUserId: string): Promise<Profile | null> => {
