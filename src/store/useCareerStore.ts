@@ -41,7 +41,7 @@ const persist = (jobs: JobVacancy[]) => {
 const currentProfileId = () => useAuthStore.getState().user?.id;
 
 export const useCareerStore = create<CareerState>((set, get) => ({
-  jobs: getInitialJobs(),
+  jobs: isSupabaseConfigured ? [] : getInitialJobs(),
   selectedType: 'All',
   searchQuery: '',
 
@@ -117,9 +117,11 @@ export const useCareerStore = create<CareerState>((set, get) => ({
       };
     }
 
-    set((state) => ({
-      jobs: [newJob, ...state.jobs.filter((j) => j.id !== newJob.id)]
-    }));
+    set((state) => {
+      const updated = [newJob, ...state.jobs.filter((j) => j.id !== newJob.id)];
+      if (!isSupabaseConfigured) persist(updated);
+      return { jobs: updated };
+    });
     return newJob;
   }
 }));

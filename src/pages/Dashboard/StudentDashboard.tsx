@@ -6,18 +6,37 @@ import { useCareerStore } from '../../store/useCareerStore';
 import { useCommunityStore } from '../../store/useCommunityStore';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { Button } from '../../components/ui/Button';
-import { 
-  Calendar, 
-  Briefcase, 
-  Users, 
-  Sparkles, 
-  Bookmark, 
-  ArrowRight, 
-  CheckCircle2, 
-  Clock, 
-  GraduationCap 
+import {
+  Calendar,
+  Briefcase,
+  Sparkles,
+  Bookmark
 } from 'lucide-react';
 import { formatDate } from '../../lib/utils';
+
+const computeProfileCompletion = (user: ReturnType<typeof useAuthStore.getState>['user']) => {
+  if (!user) return { percent: 0, nextHint: 'Sign in to complete your profile.' };
+  const checks = [
+    { done: Boolean(user.full_name?.trim()), hint: 'Add your full name' },
+    { done: Boolean(user.headline?.trim()), hint: 'Add a headline' },
+    { done: Boolean(user.bio?.trim()), hint: 'Write a short bio' },
+    { done: Boolean(user.university?.trim()), hint: 'Add your university' },
+    { done: Boolean(user.faculty?.trim()), hint: 'Add your faculty' },
+    { done: Boolean(user.major?.trim()), hint: 'Add your major' },
+    { done: Boolean(user.skills && user.skills.length > 0), hint: 'Add your skills' },
+    {
+      done: Boolean(user.portfolio_url || user.linkedin_url || user.github_url),
+      hint: 'Add a portfolio, LinkedIn, or GitHub URL'
+    }
+  ];
+  const completed = checks.filter((item) => item.done).length;
+  const percent = Math.round((completed / checks.length) * 100);
+  const missing = checks.find((item) => !item.done);
+  return {
+    percent,
+    nextHint: missing ? `${missing.hint} in Settings to reach 100%` : 'Your campus profile is complete!'
+  };
+};
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuthStore();
@@ -28,6 +47,7 @@ export const StudentDashboard: React.FC = () => {
   const registeredEvents = events.filter((e) => e.is_registered);
   const savedJobs = jobs.filter((j) => j.is_saved);
   const recommendedMentors = members.filter((m) => m.is_mentor_available).slice(0, 2);
+  const completion = computeProfileCompletion(user);
 
   return (
     <div className="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-8">
@@ -47,22 +67,34 @@ export const StudentDashboard: React.FC = () => {
               <RoleBadge role="STUDENT" size="sm" />
             </div>
             <p className="text-xs sm:text-sm text-neutral-500 mt-1">
-              {user?.major || 'Informatics Engineering'} • Class of {user?.expected_graduation_year || 2027} • {user?.university}
+              {[
+                user?.major,
+                user?.expected_graduation_year ? `Class of ${user.expected_graduation_year}` : null,
+                user?.university
+              ]
+                .filter(Boolean)
+                .join(' • ') || 'Student Workspace'}
             </p>
           </div>
         </div>
 
         {/* Profile Completion Card */}
-        <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-100 min-w-[240px]">
+        <Link
+          to="/settings"
+          className="bg-neutral-50 dark:bg-[#20232B] rounded-2xl p-4 border border-neutral-100 dark:border-[#2C2F38] min-w-[240px] hover:border-[#7865F5] transition-colors"
+        >
           <div className="flex items-center justify-between text-xs mb-1.5 font-bold">
-            <span className="text-neutral-700">Profile Completion</span>
-            <span className="text-[#7865F5]">85%</span>
+            <span className="text-neutral-700 dark:text-neutral-200">Profile Completion</span>
+            <span className="text-[#7865F5]">{completion.percent}%</span>
           </div>
-          <div className="w-full h-2 bg-neutral-200 rounded-full overflow-hidden">
-            <div className="w-[85%] h-full bg-[#7865F5] rounded-full" />
+          <div className="w-full h-2 bg-neutral-200 dark:bg-[#2C2F38] rounded-full overflow-hidden">
+            <div
+              className="h-full bg-[#7865F5] rounded-full transition-all duration-300"
+              style={{ width: `${completion.percent}%` }}
+            />
           </div>
-          <p className="text-[11px] text-neutral-400 mt-2">Add your portfolio URL to reach 100%</p>
-        </div>
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-2">{completion.nextHint}</p>
+        </Link>
       </div>
 
       {/* Grid: Events & Opportunities */}

@@ -47,13 +47,13 @@ interface CommunityState {
 }
 
 export const useCommunityStore = create<CommunityState>((set, get) => ({
-  members: createMockMembers(),
+  members: isSupabaseConfigured ? [] : createMockMembers(),
   faculties: FACULTIES_DATA,
   sentRequestIds: [],
-  connectedIds: ['user-alumni-01'], // Sarah is connected initially
-  followingIds: ['user-alumni-01', 'user-lecturer-01'],
+  connectedIds: isSupabaseConfigured ? [] : ['user-alumni-01'],
+  followingIds: isSupabaseConfigured ? [] : ['user-alumni-01', 'user-lecturer-01'],
   messages: [],
-  notifications: createMockNotifications(),
+  notifications: isSupabaseConfigured ? [] : createMockNotifications(),
   searchQuery: '',
   selectedFaculty: 'All',
   selectedRole: 'All',

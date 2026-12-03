@@ -86,7 +86,9 @@ Camply-CONNECT/
 │   │   ├── 20261113000000_create_camply_schema.sql
 │   │   └── 20261201000000_refine_auth_roles_and_permissions.sql
 │   ├── functions/
-│   │   └── login-with-identifier/  # Rate-limited institutional ID login Edge Function
+│   │   ├── login-with-identifier/  # Rate-limited institutional ID login Edge Function
+│   │   ├── admin-delete-user/      # Super-admin permanent account deletion Edge Function
+│   │   └── clickup-workspace/      # Admin-only ClickUp API v2 proxy for Website CAMPLY-CONNECT
 │   └── seed.sql                    # Sample universities, faculties, demo users, RBAC roles, events, and jobs
 ├── .env.example
 ├── index.html
@@ -148,9 +150,17 @@ All accounts sign in through the unified `/login` page (`/admin-login` redirects
    1. `supabase/migrations/20261113000000_create_camply_schema.sql`
    2. `supabase/migrations/20261201000000_refine_auth_roles_and_permissions.sql`
 3. (Optional for development/demo) Run `supabase/seed.sql` to populate universities, faculties, departments, companies, verified demo accounts (including the seeded super-admin), events, and job vacancies.
-4. Deploy the institutional ID login Edge Function and configure its server-only secrets:
-   - Function: `supabase/functions/login-with-identifier`
-   - Secrets: `CAMPLY_APP_ORIGIN`, `AUTH_RATE_LIMIT_SECRET` (at least 32 random bytes), `SUPABASE_SERVICE_ROLE_KEY`
+4. Deploy the Edge Functions and configure their server-only secrets:
+   - Functions:
+     - `supabase/functions/login-with-identifier`
+     - `supabase/functions/admin-delete-user` (super-admin permanent account deletion with last-super-admin protection)
+     - `supabase/functions/clickup-workspace` (admin-only ClickUp integration for Space `Website CAMPLY-CONNECT`)
+   - Secrets:
+     - `CAMPLY_APP_ORIGIN` (comma-separated allowed origins, e.g. `http://localhost:5173`)
+     - `AUTH_RATE_LIMIT_SECRET` (at least 32 random bytes)
+     - `CLICKUP_API_TOKEN` (ClickUp Personal API Token `pk_...`)
+     - `CLICKUP_SPACE_NAME` (defaults to `Website CAMPLY-CONNECT`; optional `CLICKUP_SPACE_ID` / `CLICKUP_TEAM_ID` overrides)
+     - `SUPABASE_SERVICE_ROLE_KEY` (provided automatically by Supabase)
 5. Add only public browser variables to `.env.local` (never expose `SUPABASE_SERVICE_ROLE_KEY` in `VITE_*`):
    ```env
    VITE_SUPABASE_URL=https://your-project.supabase.co

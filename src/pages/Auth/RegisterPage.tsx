@@ -9,6 +9,8 @@ import { PublicRegistrationRole } from '../../types';
 import {
   ArrowRight,
   Check,
+  Eye,
+  EyeOff,
   GraduationCap,
   Briefcase,
   BookOpen
@@ -28,6 +30,8 @@ export const RegisterPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   // Step 3: Academic / Professional Info
   const [university, setUniversity] = useState('');
@@ -70,6 +74,10 @@ export const RegisterPage: React.FC = () => {
       }
       if (password.length < 8) {
         setSubmitError('Password must be at least 8 characters long.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setSubmitError('Both password fields must match.');
         return;
       }
       setStep(3);
@@ -209,7 +217,7 @@ export const RegisterPage: React.FC = () => {
       </div>
 
       {/* Right Column: Multi-Step Registration Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 bg-white">
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 bg-white dark:bg-[#181A20]">
         <div className="w-full max-w-md">
           {/* Progress Indicator */}
           {step < 4 && (
@@ -222,9 +230,9 @@ export const RegisterPage: React.FC = () => {
                   {step === 3 && 'Academic / Professional Details'}
                 </span>
               </div>
-              <div className="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden">
+              <div className="w-full h-1.5 bg-neutral-100 dark:bg-[#2C2F38] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#111111] transition-all duration-300"
+                  className="h-full bg-[#111111] dark:bg-[#8B7CFF] transition-all duration-300"
                   style={{ width: `${(step / 3) * 100}%` }}
                 />
               </div>
@@ -232,7 +240,9 @@ export const RegisterPage: React.FC = () => {
           )}
 
           {submitError && step > 1 && (
-            <p role="alert" className="mb-4 text-xs text-rose-700">{submitError}</p>
+            <p role="alert" className="mb-4 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+              {submitError}
+            </p>
           )}
 
           {/* STEP 1: CHOOSE ACCOUNT ROLE */}
@@ -395,17 +405,49 @@ export const RegisterPage: React.FC = () => {
               </div>
 
               <div>
-                <label htmlFor="register-password" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                <label htmlFor="register-password" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Create Password *
                 </label>
+                <div className="relative">
+                  <input
+                    id="register-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 8 characters"
+                    className="w-full text-sm pl-3.5 pr-11 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] dark:bg-[#20232B] dark:text-white focus:outline-none focus:border-[#7865F5]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-neutral-500 transition-colors hover:text-[#7865F5] dark:hover:text-[#A99BFF]"
+                  >
+                    {showPassword ? (
+                      <EyeOff aria-hidden="true" className="h-4 w-4" />
+                    ) : (
+                      <Eye aria-hidden="true" className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="register-confirm-password" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
+                  Confirm Password *
+                </label>
                 <input
-                  id="register-password"
-                  type="password"
+                  id="register-confirm-password"
+                  type={showPassword ? 'text' : 'password'}
                   required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 8 characters"
-                  className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repeat your password"
+                  className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] dark:bg-[#20232B] dark:text-white focus:outline-none focus:border-[#7865F5]"
                 />
               </div>
 

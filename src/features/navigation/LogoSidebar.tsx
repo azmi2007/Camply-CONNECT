@@ -16,6 +16,7 @@ import {
   Megaphone,
   ShieldCheck,
   BarChart3,
+  FolderKanban,
   Sliders,
   UserCheck,
   LogIn,
@@ -108,7 +109,8 @@ export const LogoSidebar: React.FC<LogoSidebarProps> = ({ isOpen, onClose }) => 
         { label: 'Alumni Verification', path: '/admin/verification', icon: UserCheck, permission: 'verification.review' },
         { label: 'Analytics', path: '/admin/analytics', icon: BarChart3, permission: 'analytics.read' },
         { label: 'System Settings', path: '/admin/settings', icon: Sliders, permission: 'settings.manage' },
-        { label: 'Lecturer Invitations', path: '/admin/invitations', icon: ShieldCheck, permission: 'admin.manage' }
+        { label: 'Lecturer Invitations', path: '/admin/invitations', icon: ShieldCheck, permission: 'admin.manage' },
+        { label: 'ClickUp Workspace', path: '/admin/clickup', icon: FolderKanban, permission: 'admin.dashboard' }
       ].filter((item) => item.permission && adminPermissions.includes(item.permission));
       return [
         {

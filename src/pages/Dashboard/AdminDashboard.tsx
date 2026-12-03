@@ -26,6 +26,12 @@ export const AdminDashboard: React.FC = () => {
       description: 'Issue a single-use, time-limited lecturer registration link.',
       href: '/admin/invitations',
       permission: 'admin.manage' as Permission
+    },
+    {
+      label: 'ClickUp Workspace (Website CAMPLY-CONNECT)',
+      description: 'View folders and lists, create tasks, and update ClickUp task statuses.',
+      href: '/admin/clickup',
+      permission: 'admin.dashboard' as Permission
     }
   ].filter((action) => hasPermission('ADMIN', action.permission, adminPermissions));
 

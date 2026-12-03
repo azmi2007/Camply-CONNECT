@@ -167,31 +167,17 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- 3. Password-enabled Auth users (created before profiles so FK id -> auth.users(id) is valid)
--- Pause signup triggers during deterministic seed insertion so seeded roles and profiles stay consistent.
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM pg_trigger
-    WHERE tgname = 'on_auth_user_created' AND tgrelid = 'auth.users'::regclass
-  ) THEN
-    EXECUTE 'ALTER TABLE auth.users DISABLE TRIGGER on_auth_user_created';
-  END IF;
-  IF EXISTS (
-    SELECT 1 FROM pg_trigger
-    WHERE tgname = 'on_auth_user_created_camply' AND tgrelid = 'auth.users'::regclass
-  ) THEN
-    EXECUTE 'ALTER TABLE auth.users DISABLE TRIGGER on_auth_user_created_camply';
-  END IF;
-END $$;
-
-WITH seed_accounts(id, full_name, email, role, password) AS (
+-- Hosted Supabase SQL Editor runs as `postgres` (not owner of `auth.users`), so we do NOT
+-- call ALTER TABLE auth.users DISABLE TRIGGER. Instead we seed `requested_role = 'STUDENT'`
+-- so the signup trigger succeeds cleanly, then Section 4 & 5 apply canonical roles and profiles.
+WITH seed_accounts(id, full_name, email, password) AS (
   VALUES
-    ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::UUID, 'Alex Rivera', 'alex.student@student.com', 'STUDENT', 'student123'),
-    ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::UUID, 'Sarah Jenkins', 'sarah.alumni@alumni.com', 'ALUMNI', 'alumni123'),
-    ('cccccccc-cccc-cccc-cccc-cccccccccccc'::UUID, 'Dr. Marcus Vance', 'marcus.lecturer@lecture.com', 'LECTURER', 'lecturer123'),
-    ('dddddddd-dddd-dddd-dddd-dddddddddddd'::UUID, 'Elena Rostova', 'admin@admin.com', 'ADMIN', 'admin123'),
-    ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'::UUID, 'David Chen', 'david.chen@alumni.com', 'ALUMNI', 'alumni123'),
-    ('ffffffff-ffff-ffff-ffff-ffffffffffff'::UUID, 'Maya Putri', 'maya.putri@student.com', 'STUDENT', 'student123')
+    ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::UUID, 'Alex Rivera', 'alex.student@student.com', 'student123'),
+    ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::UUID, 'Sarah Jenkins', 'sarah.alumni@alumni.com', 'alumni123'),
+    ('cccccccc-cccc-cccc-cccc-cccccccccccc'::UUID, 'Dr. Marcus Vance', 'marcus.lecturer@lecture.com', 'lecturer123'),
+    ('dddddddd-dddd-dddd-dddd-dddddddddddd'::UUID, 'Elena Rostova', 'admin@admin.com', 'admin123'),
+    ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'::UUID, 'David Chen', 'david.chen@alumni.com', 'alumni123'),
+    ('ffffffff-ffff-ffff-ffff-ffffffffffff'::UUID, 'Maya Putri', 'maya.putri@student.com', 'student123')
 )
 INSERT INTO auth.users (
   instance_id,
@@ -246,7 +232,7 @@ SELECT
   NOW(),
   NOW(),
   jsonb_build_object('provider', 'email', 'providers', jsonb_build_array('email')),
-  jsonb_build_object('full_name', full_name, 'requested_role', role),
+  jsonb_build_object('full_name', full_name, 'requested_role', 'STUDENT'),
   FALSE,
   NOW(),
   NOW(),
@@ -264,22 +250,6 @@ SELECT
   NULL
 FROM seed_accounts
 ON CONFLICT (id) DO NOTHING;
-
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM pg_trigger
-    WHERE tgname = 'on_auth_user_created' AND tgrelid = 'auth.users'::regclass
-  ) THEN
-    EXECUTE 'ALTER TABLE auth.users ENABLE TRIGGER on_auth_user_created';
-  END IF;
-  IF EXISTS (
-    SELECT 1 FROM pg_trigger
-    WHERE tgname = 'on_auth_user_created_camply' AND tgrelid = 'auth.users'::regclass
-  ) THEN
-    EXECUTE 'ALTER TABLE auth.users ENABLE TRIGGER on_auth_user_created_camply';
-  END IF;
-END $$;
 
 -- Email/password sign-in resolves through the email identity's provider_id.
 WITH seed_accounts(id, email) AS (
@@ -490,6 +460,24 @@ WHERE email = 'maya.putri@student.com';
 DO $$
 BEGIN
   IF to_regclass('public.user_roles') IS NOT NULL THEN
+    -- Remove temporary STUDENT rows created by the signup trigger for non-student seed accounts.
+    DELETE FROM public.user_roles
+    WHERE user_id IN (
+      'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+      'cccccccc-cccc-cccc-cccc-cccccccccccc',
+      'dddddddd-dddd-dddd-dddd-dddddddddddd',
+      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
+    )
+    AND role = 'STUDENT';
+
+    DELETE FROM public.student_profiles
+    WHERE user_id IN (
+      'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+      'cccccccc-cccc-cccc-cccc-cccccccccccc',
+      'dddddddd-dddd-dddd-dddd-dddddddddddd',
+      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
+    );
+
     INSERT INTO public.user_roles (user_id, role, verification_status, assigned_at, verified_at)
     VALUES
       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'STUDENT', 'APPROVED', NOW(), NOW()),
@@ -506,18 +494,33 @@ BEGIN
     VALUES
       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'CS-2023-8891', 'Computer Science', 'Informatics Engineering', 2023, 2027),
       ('ffffffff-ffff-ffff-ffff-ffffffffffff', 'BE-2024-1102', 'Business & Economics', 'Finance', 2024, 2028)
-    ON CONFLICT (user_id) DO NOTHING;
+    ON CONFLICT (user_id) DO UPDATE
+    SET student_id = EXCLUDED.student_id,
+        faculty = EXCLUDED.faculty,
+        department = EXCLUDED.department,
+        enrollment_year = EXCLUDED.enrollment_year,
+        expected_graduation_year = EXCLUDED.expected_graduation_year,
+        updated_at = NOW();
 
     INSERT INTO public.alumni_profiles (user_id, alumni_id, nim, faculty, department, graduation_year)
     VALUES
       ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'ALM-2021-001', NULL, 'Art & Design', 'Visual Communication Design', 2021),
       ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'ALM-2019-042', NULL, 'Engineering', 'Electrical & Informatics', 2019)
-    ON CONFLICT (user_id) DO NOTHING;
+    ON CONFLICT (user_id) DO UPDATE
+    SET alumni_id = EXCLUDED.alumni_id,
+        faculty = EXCLUDED.faculty,
+        department = EXCLUDED.department,
+        graduation_year = EXCLUDED.graduation_year,
+        updated_at = NOW();
 
     INSERT INTO public.lecturer_profiles (user_id, lecturer_id, faculty, department)
     VALUES
       ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'LEC-40918', 'Computer Science', 'Computer Systems & Architecture')
-    ON CONFLICT (user_id) DO NOTHING;
+    ON CONFLICT (user_id) DO UPDATE
+    SET lecturer_id = EXCLUDED.lecturer_id,
+        faculty = EXCLUDED.faculty,
+        department = EXCLUDED.department,
+        updated_at = NOW();
 
     INSERT INTO public.admin_permissions (user_id, permission)
     VALUES

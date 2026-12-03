@@ -16,10 +16,20 @@ const jsonResponse = (body: unknown, status: number, origin: string) =>
 const invalidCredentials = (origin: string) =>
   jsonResponse({ error: 'Email/ID atau kata sandi tidak valid.' }, 401, origin);
 
+const resolveAllowedOrigin = (requestOrigin: string): string | null => {
+  const configured = Deno.env.get('CAMPLY_APP_ORIGIN') || '';
+  const allowedList = configured
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (allowedList.length === 0) return null;
+  return allowedList.includes(requestOrigin) ? requestOrigin : null;
+};
+
 serve(async (request) => {
-  const allowedOrigin = Deno.env.get('CAMPLY_APP_ORIGIN');
   const requestOrigin = request.headers.get('origin') || '';
-  if (!allowedOrigin || requestOrigin !== allowedOrigin) {
+  const allowedOrigin = resolveAllowedOrigin(requestOrigin);
+  if (!allowedOrigin) {
     return new Response('Origin not allowed', { status: 403 });
   }
   if (request.method === 'OPTIONS') {

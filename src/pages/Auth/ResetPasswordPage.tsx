@@ -24,20 +24,63 @@ export const ResetPasswordPage: React.FC = () => {
       return;
     }
 
-    void supabase.auth.getSession().then(({ data, error: sessionError }) => {
+    const client = supabase;
+    const { data: listener } = client.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (
+        (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN' || event === 'INITIAL_SESSION') &&
+        session
+      ) {
+        setError(null);
+        setHasSession(true);
+        setIsReady(true);
+      }
+    });
+
+    void client.auth.getSession().then(({ data, error: sessionError }) => {
       if (!active) return;
       if (sessionError) {
         setError(sessionError.message);
-      } else if (!data.session) {
-        setError('This reset link is invalid or has expired. Request a new one.');
-      } else {
-        setHasSession(true);
+        setIsReady(true);
+        return;
       }
-      setIsReady(true);
+      if (data.session) {
+        setError(null);
+        setHasSession(true);
+        setIsReady(true);
+        return;
+      }
+
+      // Allow PKCE code exchange (?code=...) or hash recovery tokens to settle
+      // before reporting an unavailable reset link.
+      const hasRecoveryParams =
+        window.location.search.includes('code=') ||
+        window.location.hash.includes('access_token=') ||
+        window.location.hash.includes('type=recovery');
+
+      if (!hasRecoveryParams) {
+        setError('This reset link is invalid or has expired. Request a new one.');
+        setIsReady(true);
+      } else {
+        window.setTimeout(() => {
+          if (!active) return;
+          void client.auth.getSession().then(({ data: retryData }) => {
+            if (!active) return;
+            if (retryData.session) {
+              setError(null);
+              setHasSession(true);
+            } else {
+              setError('This reset link is invalid or has expired. Request a new one.');
+            }
+            setIsReady(true);
+          });
+        }, 1200);
+      }
     });
 
     return () => {
       active = false;
+      listener.subscription.unsubscribe();
     };
   }, []);
 
