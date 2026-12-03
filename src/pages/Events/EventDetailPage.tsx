@@ -15,6 +15,7 @@ import {
 import { useEventStore } from '../../store/useEventStore';
 import { Button } from '../../components/ui/Button';
 import { RoleBadge } from '../../components/ui/RoleBadge';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { EventCard } from '../../components/cards/EventCard';
 import { useRequireAuthentication } from '../../features/auth/useRequireAuthentication';
 import { formatDate } from '../../lib/utils';
@@ -164,10 +165,10 @@ export const EventDetailPage: React.FC = () => {
           {event.organizer && (
             <div className="bg-white rounded-3xl border border-[#EAEAEA] p-6 shadow-xs flex items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <img
+                <UserAvatar
                   src={event.organizer.avatar_url}
                   alt={event.organizer.full_name}
-                  className="w-14 h-14 rounded-2xl object-cover border border-neutral-200"
+                  className="w-14 h-14 rounded-2xl border border-neutral-200"
                 />
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#929292]">

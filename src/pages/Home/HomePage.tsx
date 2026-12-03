@@ -12,6 +12,7 @@ import { CreateEventModal } from '../../components/forms/CreateEventModal';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { RoleBadge } from '../../components/ui/RoleBadge';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { useEventStore } from '../../store/useEventStore';
 import { useCareerStore } from '../../store/useCareerStore';
 import { useCommunityStore } from '../../store/useCommunityStore';
@@ -243,10 +244,10 @@ export const HomePage: React.FC = () => {
                       >
                         <div>
                           <div className="flex items-start justify-between mb-3.5">
-                            <img
+                            <UserAvatar
                               src={innovator.avatar_url}
                               alt={innovator.full_name}
-                              className="w-12 h-12 rounded-2xl object-cover border border-neutral-200"
+                              className="w-12 h-12 rounded-2xl border border-neutral-200"
                             />
                             <RoleBadge role={innovator.role} size="sm" />
                           </div>

@@ -9,6 +9,7 @@ import {
   Menu
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
+import { UserAvatar } from '../ui/UserAvatar';
 import { useCommunityStore } from '../../store/useCommunityStore';
 import { useEventStore } from '../../store/useEventStore';
 import { useCareerStore } from '../../store/useCareerStore';
@@ -181,7 +182,7 @@ export const Navbar: React.FC = () => {
                       className="flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-50 dark:hover:bg-[#20232B] border border-transparent hover:border-[#EAEAEA] dark:hover:border-[#2C2F38] transition-all text-left"
                     >
                       <div className="flex items-center gap-3">
-                        <img src={m.avatar_url} alt={m.full_name} className="w-8 h-8 rounded-xl object-cover" />
+                        <UserAvatar src={m.avatar_url} alt={m.full_name} className="w-8 h-8 rounded-xl" iconClassName="h-4 w-4" />
                         <div>
                           <div className="text-xs font-bold text-[#111111] dark:text-[#F5F5F5]">{m.full_name}</div>
                           <div className="text-[11px] text-[#929292]">{m.headline}</div>

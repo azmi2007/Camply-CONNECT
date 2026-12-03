@@ -17,6 +17,10 @@
   - Public registration supports Students and Alumni; Lecturer registration requires a single-use, time-limited invitation link (`/register#invite=<token>`).
   - Administrators are provisioned privately and granted granular permissions (`admin.dashboard`, `admin.manage`, `verification.review`, `users.read`, `users.manage`, `content.moderate`, `analytics.read`, `settings.manage`).
   - Users with multiple approved roles can switch workspaces via `/select-role`.
+- **Profile Management & Media**:
+  - Profile owners can edit their profile inline with pencil controls for biography, professional experience, education, skills, featured initiative, and external links.
+  - Settings supports avatar uploads (JPG/PNG/WebP/GIF up to 5 MB) backed by the public `avatars` Supabase Storage bucket.
+  - Missing avatars fall back to a neutral user icon instead of a placeholder photo.
 - **Role-Dedicated Dashboards & Admin Consoles**:
   - **Student Dashboard**: Registered events, recommended internships, mentors, and saved opportunities.
   - **Alumni Dashboard**: Mentorship inquiry management (accept/decline), published vacancies, and workshop hosting.
@@ -50,7 +54,8 @@ Camply-CONNECT/
 │   │   ├── cards/                  # EventCard, AlumniCard, JobCard, MentorCard
 │   │   ├── forms/                  # CreateEventModal, PostJobModal, RequestMentorshipModal
 │   │   ├── layout/                 # Navbar, Footer, AppLayout, NotificationDropdown, UserProfileDropdown
-│   │   └── ui/                     # Button, CamplyMark, Modal, RoleBadge
+│   │   ├── profile/                # InlineEdit and SkillsEditor for profile owner editing
+│   │   └── ui/                     # Button, CamplyMark, Modal, RoleBadge, UserAvatar
 │   ├── data/
 │   │   ├── mockData.ts             # Offline prototype dataset
 │   │   └── mockState.ts            # Clone-based mock factories
@@ -61,7 +66,7 @@ Camply-CONNECT/
 │   │   ├── permissions/            # ProtectedRoute, PermissionGate, permissions matrix
 │   │   └── theme/                  # ThemeProvider, ThemeToggle
 │   ├── lib/
-│   │   ├── supabase/               # Typed client, database.types, mappers, domain API modules
+│   │   ├── supabase/               # Typed client, database.types, mappers, domain API and Storage modules
 │   │   └── utils.ts                # Formatting and styling helpers
 │   ├── pages/
 │   │   ├── Admin/                  # AdminUsersPage, VerificationDashboard, LecturerInvitationsPage, AdminPlaceholder
@@ -83,8 +88,8 @@ Camply-CONNECT/
 │   └── main.tsx                    # Entrypoint (ThemeProvider + AuthProvider)
 ├── supabase/
 │   ├── migrations/
-│   │   ├── 20261113000000_create_camply_schema.sql
 │   │   └── 20261201000000_refine_auth_roles_and_permissions.sql
+│   │       # Consolidated schema, RBAC, RLS, RPCs, and avatar Storage policies
 │   ├── functions/
 │   │   └── login-with-identifier/  # Rate-limited institutional ID login Edge Function
 │   └── seed.sql                    # Sample universities, faculties, demo users, RBAC roles, events, and jobs
@@ -144,9 +149,10 @@ All accounts sign in through the unified `/login` page (`/admin-login` redirects
 ## 6. Supabase Setup
 
 1. Create a project at [supabase.com](https://supabase.com) and open the **SQL Editor** (or use Supabase CLI).
-2. Run the migrations **in order**:
-   1. `supabase/migrations/20261113000000_create_camply_schema.sql`
-   2. `supabase/migrations/20261201000000_refine_auth_roles_and_permissions.sql`
+2. Run the consolidated migration:
+   1. `supabase/migrations/20261201000000_refine_auth_roles_and_permissions.sql`
+   
+   This single migration creates the schema, RBAC/RLS policies, `SECURITY DEFINER` RPCs, the public `avatars` Storage bucket, and its access policies.
 3. (Optional for development/demo) Run `supabase/seed.sql` to populate universities, faculties, departments, companies, verified demo accounts (including the seeded super-admin), events, and job vacancies.
 4. Deploy the institutional ID login Edge Function and configure its server-only secrets:
    - Function: `supabase/functions/login-with-identifier`

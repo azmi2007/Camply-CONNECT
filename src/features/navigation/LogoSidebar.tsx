@@ -25,6 +25,7 @@ import {
 import { useAuthStore } from '../../store/useAuthStore';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { CamplyMark } from '../../components/ui/CamplyMark';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { cn } from '../../lib/utils';
 
 interface SidebarOverlayProps {
@@ -297,10 +298,10 @@ export const LogoSidebar: React.FC<LogoSidebarProps> = ({ isOpen, onClose }) => 
               <div className="p-4 border-t border-[#EAEAEA] dark:border-[#2C2F38] bg-[#F8F8F8]/60 dark:bg-[#20232B]/50">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 overflow-hidden">
-                    <img
+                    <UserAvatar
                       src={user.avatar_url}
                       alt={user.full_name}
-                      className="w-9 h-9 rounded-xl object-cover border border-[#EAEAEA] dark:border-[#2C2F38] shrink-0"
+                      className="w-9 h-9 rounded-xl border border-[#EAEAEA] dark:border-[#2C2F38] shrink-0"
                     />
                     <div className="overflow-hidden">
                       <p className="text-xs font-bold text-[#111111] dark:text-[#F5F5F5] truncate">

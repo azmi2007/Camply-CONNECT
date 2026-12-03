@@ -48,9 +48,6 @@ export interface ProfileUpdateResult {
   error?: string;
 }
 
-const DEFAULT_AVATAR_URL =
-  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=256&auto=format&fit=crop&q=80';
-
 const isUserRole = (value: unknown): value is UserRole =>
   value === 'STUDENT' || value === 'ALUMNI' || value === 'LECTURER' || value === 'ADMIN';
 
@@ -168,7 +165,7 @@ const buildProfile = (
       : String(profileRow.department || '') || undefined,
   role_verification_status: roleStatus,
   account_status: accountStatus,
-  avatar_url: String(profileRow.avatar_url || '') || DEFAULT_AVATAR_URL,
+  avatar_url: String(profileRow.avatar_url || ''),
   university: String(profileRow.university || ''),
   created_at: typeof profileRow.created_at === 'string' ? profileRow.created_at : undefined
 }) as Profile;
@@ -229,6 +226,14 @@ async function loadAuthContext(user: User): Promise<AuthResult> {
     return {
       success: false,
       error: 'No role is assigned to this account. Contact the CAMPLY administrator.'
+    };
+  }
+
+  if (!roles.some((assignment) => assignment.verification_status === 'APPROVED')) {
+    return {
+      success: false,
+      error:
+        'Your account is waiting for administrator verification. You can sign in after your role has been approved.'
     };
   }
 
@@ -461,20 +466,25 @@ export const authService = {
     if (!data.user) {
       return { success: false, error: 'Registration completed without returning a user record.' };
     }
-    if (!data.session) {
+    if (data.user.identities && data.user.identities.length === 0) {
       return {
-        success: true,
-        requiresEmailConfirmation: true,
-        message: 'Account created. Confirm your email address before signing in.'
+        success: false,
+        error:
+          'An account with this email already exists. Sign in instead, or use “Forgot password” to reset it.'
       };
     }
 
-    const result = await loadAuthContext(data.user);
-    if (!result.success) return result;
+    const hadSession = Boolean(data.session);
+    if (hadSession) {
+      await supabase.auth.signOut().catch(() => undefined);
+    }
+
     return {
-      ...result,
+      success: true,
       requiresEmailConfirmation: false,
-      message: 'Registration submitted. Your role request is pending verification.'
+      message: hadSession
+        ? 'Account created. Wait for an administrator to verify your account before signing in.'
+        : 'Account created. Confirm your email if required, then wait for an administrator to verify your account before signing in.'
     };
   },
 
@@ -530,6 +540,13 @@ export const authService = {
       ...(typeof updates.location === 'string' ? { location: updates.location.trim() } : {}),
       ...(typeof updates.industry === 'string' ? { industry: updates.industry.trim() } : {}),
       ...(Array.isArray(updates.interests) ? { interests: updates.interests } : {}),
+      ...(Array.isArray(updates.skills) ? { skills: updates.skills } : {}),
+      ...(typeof updates.project_title === 'string'
+        ? { project_title: updates.project_title.trim() }
+        : {}),
+      ...(typeof updates.achievement === 'string'
+        ? { achievement: updates.achievement.trim() }
+        : {}),
       ...(typeof updates.current_company === 'string'
         ? { current_company: updates.current_company.trim() }
         : {}),

@@ -5,6 +5,7 @@ import { Briefcase, Sparkles, Calendar, Users, CheckCircle2, ArrowUpRight } from
 import { Button } from '../../components/ui/Button';
 import { SplitText } from '../../components/animations/SplitText';
 import { RoleBadge } from '../../components/ui/RoleBadge';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { formatCompactSalary, formatDate } from '../../lib/utils';
 import { EventItem, JobVacancy, Profile } from '../../types';
 
@@ -109,12 +110,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ alumni, event, job, me
                 <div className="flex -space-x-2.5">
                   {members.slice(0, 4).map((member) => (
                     <Link key={member.id} to={profilePath(member)} aria-label={member.full_name}>
-                      <img
-                        className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
+                      <UserAvatar
+                        className="inline-flex h-8 w-8 rounded-full ring-2 ring-white"
                         src={member.avatar_url}
                         alt={member.full_name}
-                        width="32"
-                        height="32"
                       />
                     </Link>
                   ))}
@@ -146,12 +145,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ alumni, event, job, me
               >
                 <Link to={`/alumni/${alumni.id}`} className="block">
                   <div className="flex items-center gap-3">
-                    <img
+                    <UserAvatar
                       src={alumni.avatar_url}
                       alt={alumni.full_name}
-                      width="48"
-                      height="48"
-                      className="w-12 h-12 shrink-0 rounded-2xl object-cover border border-neutral-100"
+                      className="w-12 h-12 rounded-2xl border border-neutral-100"
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">

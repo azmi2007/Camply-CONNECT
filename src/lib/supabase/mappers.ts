@@ -28,16 +28,13 @@ import {
   ProfileRow
 } from './database.types';
 
-const DEFAULT_AVATAR_URL =
-  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=256&auto=format&fit=crop&q=80';
-
 /** Converts nullable PostgreSQL fields into the UI's stable domain model. */
 export const toProfile = (row: ProfileRow): Profile => ({
   id: row.id,
   full_name: row.full_name,
   email: row.email,
   role: row.role as UserRole,
-  avatar_url: row.avatar_url || DEFAULT_AVATAR_URL,
+  avatar_url: row.avatar_url || '',
   cover_url: row.cover_url || undefined,
   bio: row.bio || undefined,
   headline: row.headline || undefined,

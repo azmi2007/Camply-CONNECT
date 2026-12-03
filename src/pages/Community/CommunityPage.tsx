@@ -4,6 +4,7 @@ import { useCommunityStore } from '../../store/useCommunityStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { Button } from '../../components/ui/Button';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { UserRole } from '../../types';
 import {
   Search,
@@ -247,10 +248,10 @@ export const CommunityPage: React.FC = () => {
                   key={request.id}
                   className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-[#EAEAEA] bg-white p-4"
                 >
-                  <img
+                  <UserAvatar
                     src={sender?.avatar_url}
                     alt={sender?.full_name || 'Community member'}
-                    className="w-11 h-11 rounded-xl object-cover border border-neutral-200"
+                    className="w-11 h-11 rounded-xl border border-neutral-200"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -462,10 +463,10 @@ export const CommunityPage: React.FC = () => {
                 <div>
                   <div className="flex items-start justify-between gap-3 mb-4">
                     <div className="relative">
-                      <img
+                      <UserAvatar
                         src={member.avatar_url}
                         alt={member.full_name}
-                        className="w-14 h-14 rounded-2xl object-cover border border-neutral-200"
+                        className="w-14 h-14 rounded-2xl border border-neutral-200"
                       />
                       {member.is_mentor_available && (
                         <span
