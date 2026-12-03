@@ -1515,4 +1515,70 @@ COMMENT ON COLUMN public.profiles.role IS
 COMMENT ON CONSTRAINT profiles_auth_user_fk ON public.profiles IS
   'NOT VALID intentionally preserves legacy profile IDs; new rows must reference auth.users.';
 
+-- Ensure the manually created admin account has an active ADMIN role and
+-- baseline admin permissions. Idempotent and scoped to this known credential.
+DO $$
+DECLARE
+  admin_auth_id UUID;
+BEGIN
+  SELECT id INTO admin_auth_id
+  FROM auth.users
+  WHERE lower(email) = 'admin@admin.com'
+  LIMIT 1;
+
+  IF admin_auth_id IS NULL THEN
+    RAISE NOTICE 'admin@admin.com not found in auth.users; skipping admin permission seed.';
+    RETURN;
+  END IF;
+
+  INSERT INTO public.profiles (
+    id, auth_user_id, email, full_name, role, account_status, university
+  )
+  VALUES (
+    admin_auth_id,
+    admin_auth_id,
+    'admin@admin.com',
+    'Platform Administrator',
+    'ADMIN',
+    'ACTIVE',
+    'Universitas Indonesia'
+  )
+  ON CONFLICT (id) DO UPDATE
+  SET auth_user_id = EXCLUDED.auth_user_id,
+      email = EXCLUDED.email,
+      role = 'ADMIN',
+      account_status = 'ACTIVE',
+      full_name = COALESCE(NULLIF(public.profiles.full_name, ''), EXCLUDED.full_name),
+      university = COALESCE(NULLIF(public.profiles.university, ''), EXCLUDED.university),
+      updated_at = NOW();
+
+  INSERT INTO public.user_roles (user_id, role, verification_status, assigned_at, verified_at)
+  VALUES (admin_auth_id, 'ADMIN', 'APPROVED', NOW(), NOW())
+  ON CONFLICT (user_id, role) DO UPDATE
+  SET verification_status = 'APPROVED',
+      verified_at = COALESCE(public.user_roles.verified_at, NOW());
+
+  INSERT INTO public.admin_permissions (user_id, permission)
+  SELECT admin_auth_id, perm
+  FROM (VALUES
+    ('admin.dashboard'),
+    ('admin.manage'),
+    ('verification.review'),
+    ('content.moderate'),
+    ('analytics.read'),
+    ('settings.manage'),
+    ('users.read'),
+    ('users.manage')
+  ) AS p(perm)
+  ON CONFLICT (user_id, permission) DO NOTHING;
+END $$;
+
+-- Fix permission denied for function has_admin_permission on anon reads.
+-- profiles_read_directory_or_verifiers allows anon/authenticated SELECT and
+-- calls has_admin_permission; anon must be able to execute it. The function
+-- returns false when auth.uid() is NULL, so granting EXECUTE to anon is safe.
+
+GRANT EXECUTE ON FUNCTION public.has_admin_permission(TEXT) TO anon;
+GRANT EXECUTE ON FUNCTION public.has_active_role(public.app_role) TO anon;
+
 COMMIT;

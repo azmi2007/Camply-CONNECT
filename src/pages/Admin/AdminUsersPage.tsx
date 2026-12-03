@@ -66,7 +66,7 @@ export const AdminUsersPage: React.FC = () => {
     try {
       const { data, error: usersError } = await supabase
         .from('profiles')
-        .select('id,full_name,email,account_status,user_roles(id,role,verification_status)')
+        .select('id,full_name,email,account_status,user_roles!user_roles_user_id_fkey(id,role,verification_status)')
         .order('full_name', { ascending: true })
         .limit(200);
       if (usersError) {

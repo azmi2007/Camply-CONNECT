@@ -36,7 +36,7 @@ export const VerificationDashboard: React.FC = () => {
     setIsLoading(true);
     let query = supabase
       .from('user_roles')
-      .select('id,user_id,role,verification_status,assigned_at,rejection_reason,profiles(full_name,email)')
+      .select('id,user_id,role,verification_status,assigned_at,rejection_reason,profiles!user_roles_user_id_fkey(full_name,email)')
       .in('verification_status', ['PENDING', 'REJECTED'])
       .order('assigned_at', { ascending: true });
     if (!adminPermissions.includes('admin.manage')) {
