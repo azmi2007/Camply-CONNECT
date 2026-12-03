@@ -50,8 +50,7 @@ export const CareersPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+          <div className="mb-2">
             <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
               Campus Career Hub
             </span>

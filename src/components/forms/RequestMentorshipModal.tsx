@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { UserAvatar } from '../ui/UserAvatar';
 import { Profile } from '../../types';
 import { useMentorshipStore } from '../../store/useMentorshipStore';
 import { useRequireAuthentication } from '../../features/auth/useRequireAuthentication';
@@ -61,10 +62,10 @@ export const RequestMentorshipModal: React.FC<RequestMentorshipModalProps> = ({
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {/* Mentor Preview */}
         <div className="flex items-center gap-3 p-3 rounded-2xl bg-neutral-50 border border-neutral-100">
-          <img
+          <UserAvatar
             src={mentor.avatar_url}
             alt={mentor.full_name}
-            className="w-12 h-12 rounded-xl object-cover"
+            className="w-12 h-12 rounded-xl"
           />
           <div>
             <h5 className="font-bold text-neutral-900 text-sm">{mentor.full_name}</h5>

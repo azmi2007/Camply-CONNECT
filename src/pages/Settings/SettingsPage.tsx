@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Settings } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, ImagePlus, Plus, Settings, X } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useCommunityStore } from '../../store/useCommunityStore';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
+import { uploadAvatar } from '../../lib/supabase/api/storage';
 
 const parseCommaList = (value: string): string[] =>
   value
@@ -28,7 +30,8 @@ export const SettingsPage: React.FC = () => {
   const [industry, setIndustry] = useState(user?.industry || '');
   const [currentCompany, setCurrentCompany] = useState(user?.current_company || '');
   const [currentPosition, setCurrentPosition] = useState(user?.current_position || '');
-  const [skillsText, setSkillsText] = useState((user?.skills || []).join(', '));
+  const [skills, setSkills] = useState<string[]>(user?.skills || []);
+  const [skillInput, setSkillInput] = useState('');
   const [isMentorAvailable, setIsMentorAvailable] = useState(Boolean(user?.is_mentor_available));
   const [mentorExpertiseText, setMentorExpertiseText] = useState(
     (user?.mentor_expertise || []).join(', ')
@@ -37,11 +40,12 @@ export const SettingsPage: React.FC = () => {
   const [githubUrl, setGithubUrl] = useState(user?.github_url || '');
   const [portfolioUrl, setPortfolioUrl] = useState(user?.portfolio_url || '');
   const [institutionalId, setInstitutionalId] = useState('');
-
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const roleAssignment = roleAssignments.find((assignment) => assignment.role === user?.role);
   const roleStatus = roleAssignment?.verification_status || user?.role_verification_status;
   const canEditInstitutionalId =
@@ -63,7 +67,7 @@ export const SettingsPage: React.FC = () => {
     setIndustry(user.industry || '');
     setCurrentCompany(user.current_company || '');
     setCurrentPosition(user.current_position || '');
-    setSkillsText((user.skills || []).join(', '));
+    setSkills(user.skills || []);
     setIsMentorAvailable(Boolean(user.is_mentor_available));
     setMentorExpertiseText((user.mentor_expertise || []).join(', '));
     setLinkedinUrl(user.linkedin_url || '');
@@ -80,6 +84,49 @@ export const SettingsPage: React.FC = () => {
     );
   }, [user]);
 
+  useEffect(() => {
+    return () => {
+      if (avatarPreview) URL.revokeObjectURL(avatarPreview);
+    };
+  }, [avatarPreview]);
+
+  const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setNotice(null);
+
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      setError('Choose a JPG, PNG, WebP, or GIF image.');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Avatar images must be 5 MB or smaller.');
+      event.target.value = '';
+      return;
+    }
+
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
+  };
+
+  const addSkill = () => {
+    const value = skillInput.trim();
+    if (!value) return;
+    if (skills.length >= 20) {
+      setError('You can add up to 20 skills.');
+      return;
+    }
+    if (skills.some((skill) => skill.toLowerCase() === value.toLowerCase())) {
+      setSkillInput('');
+      return;
+    }
+    setSkills((current) => [...current, value]);
+    setSkillInput('');
+    setError(null);
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -95,9 +142,21 @@ export const SettingsPage: React.FC = () => {
 
     setIsLoading(true);
     try {
+      let nextAvatarUrl: string | null = null;
+      if (avatarFile && user) {
+        nextAvatarUrl = await uploadAvatar(user.id, avatarFile);
+      }
+
+      const trimmedAvatarUrl = avatarUrl.trim();
+      const avatarPayload = nextAvatarUrl
+        ? { avatar_url: nextAvatarUrl }
+        : trimmedAvatarUrl !== (user?.avatar_url || '')
+          ? { avatar_url: trimmedAvatarUrl }
+          : {};
+
       const result = await updateProfile({
         full_name: fullName,
-        avatar_url: avatarUrl,
+        ...avatarPayload,
         headline,
         bio,
         university,
@@ -109,7 +168,7 @@ export const SettingsPage: React.FC = () => {
         ...(user?.role === 'ALUMNI'
           ? { current_company: currentCompany, current_position: currentPosition }
           : {}),
-        skills: parseCommaList(skillsText),
+        skills,
         ...(canMentor
           ? {
               is_mentor_available: isMentorAvailable,
@@ -133,11 +192,16 @@ export const SettingsPage: React.FC = () => {
         setError(result.error || 'Unable to save profile changes.');
         return;
       }
-
       if (isSupabaseConfigured) {
         void loadCommunity();
       }
-      setNotice('Profile changes saved.');
+      if (nextAvatarUrl) {
+        setAvatarUrl(nextAvatarUrl);
+      }
+      setAvatarFile(null);
+      setAvatarPreview(null);
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+      setNotice(nextAvatarUrl ? 'Profile and photo saved.' : 'Profile changes saved.');
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Unable to save profile changes.');
     } finally {
@@ -163,28 +227,60 @@ export const SettingsPage: React.FC = () => {
         </header>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-          {/* Avatar preview & URL */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border border-neutral-100 dark:border-[#2C2F38] bg-neutral-50/60 dark:bg-[#20232B]/50 p-4">
-            <img
-              src={avatarUrl || user?.avatar_url}
-              alt={fullName || 'Profile avatar'}
-              className="h-14 w-14 rounded-2xl object-cover border border-neutral-200 dark:border-[#2C2F38] shrink-0"
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 mb-1 border-b border-neutral-100 dark:border-[#2C2F38]">
+            <UserAvatar
+              src={avatarPreview || avatarUrl || user?.avatar_url}
+              alt={fullName || 'Profile photo'}
+              className="w-20 h-20 rounded-2xl border border-neutral-200 dark:border-[#2C2F38] text-neutral-400 shrink-0"
+              iconClassName="h-9 w-9"
             />
-            <div className="flex-1 min-w-0">
-              <label
-                htmlFor="settings-avatar"
-                className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5"
-              >
-                Profile photo URL
-              </label>
-              <input
-                id="settings-avatar"
-                type="url"
-                value={avatarUrl}
-                onChange={(event) => setAvatarUrl(event.target.value)}
-                placeholder="https://..."
-                className="w-full rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] dark:text-white px-3.5 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7865F5]"
-              />
+            <div className="min-w-0 flex-1 space-y-3">
+              <div>
+                <p className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">Profile photo</p>
+                <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                  Upload JPG, PNG, WebP, or GIF up to 5 MB, or paste a direct image URL. Saved when you click Save profile.
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <input
+                    ref={avatarInputRef}
+                    id="settings-avatar-file"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="sr-only"
+                    onChange={handleAvatarChange}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    icon={<ImagePlus aria-hidden="true" className="h-4 w-4" />}
+                    onClick={() => avatarInputRef.current?.click()}
+                  >
+                    {avatarPreview || avatarUrl || user?.avatar_url ? 'Change photo' : 'Upload photo'}
+                  </Button>
+                  {avatarFile && (
+                    <span className="max-w-[14rem] truncate text-xs text-neutral-500 dark:text-neutral-400">
+                      {avatarFile.name}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div>
+                <label
+                  htmlFor="settings-avatar-url"
+                  className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1"
+                >
+                  Or profile photo URL
+                </label>
+                <input
+                  id="settings-avatar-url"
+                  type="url"
+                  value={avatarUrl}
+                  onChange={(event) => setAvatarUrl(event.target.value)}
+                  placeholder="https://..."
+                  className="w-full rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] dark:text-white px-3.5 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7865F5]"
+                />
+              </div>
             </div>
           </div>
 
@@ -386,19 +482,57 @@ export const SettingsPage: React.FC = () => {
 
           <div>
             <label
-              htmlFor="settings-skills"
+              htmlFor="settings-skill-input"
               className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5"
             >
-              Skills (comma-separated)
+              Skills &amp; expertise
             </label>
-            <input
-              id="settings-skills"
-              type="text"
-              value={skillsText}
-              onChange={(event) => setSkillsText(event.target.value)}
-              placeholder="React, TypeScript, UI/UX, Data Analysis"
-              className="w-full rounded-xl border border-neutral-200 dark:border-[#2C2F38] dark:bg-[#20232B] dark:text-white px-3.5 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7865F5]"
-            />
+            {skills.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {skills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#EAEAEA] bg-[#F8F8F8] px-2.5 py-1 text-xs font-medium text-neutral-700 dark:border-[#2C2F38] dark:bg-[#20232B] dark:text-neutral-200"
+                  >
+                    {skill}
+                    <button
+                      type="button"
+                      onClick={() => setSkills((current) => current.filter((item) => item !== skill))}
+                      aria-label={`Remove ${skill}`}
+                      className="text-neutral-400 hover:text-rose-500"
+                    >
+                      <X aria-hidden="true" className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <input
+                id="settings-skill-input"
+                type="text"
+                value={skillInput}
+                maxLength={40}
+                placeholder="Add a skill and press Enter"
+                onChange={(event) => setSkillInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    addSkill();
+                  }
+                }}
+                className="min-w-0 flex-1 rounded-xl border border-neutral-200 dark:border-[#2C2F38] dark:bg-[#20232B] dark:text-white px-3.5 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7865F5]"
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={addSkill}
+                icon={<Plus aria-hidden="true" className="h-4 w-4" />}
+              >
+                Add
+              </Button>
+            </div>
           </div>
 
           {canMentor && (

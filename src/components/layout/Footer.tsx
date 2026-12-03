@@ -20,7 +20,6 @@ export const Footer: React.FC = () => {
               Where students, alumni, faculty, and industry connect for mentorship and career growth.
             </p>
             <div className="flex items-center gap-2 text-[15px] text-neutral-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>Campus network operational & active across partner universities</span>
             </div>
           </div>

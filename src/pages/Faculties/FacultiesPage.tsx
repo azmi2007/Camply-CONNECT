@@ -15,6 +15,7 @@ import { useEventStore } from '../../store/useEventStore';
 import { useCareerStore } from '../../store/useCareerStore';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { Button } from '../../components/ui/Button';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { EventCard } from '../../components/cards/EventCard';
 import { JobCard } from '../../components/cards/JobCard';
 
@@ -93,8 +94,7 @@ export const FacultiesPage: React.FC = () => {
       {/* Header */}
       <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#7865F5]" />
+          <div className="mb-2">
             <span className="text-xs font-bold uppercase tracking-wider text-[#929292]">
               Academic Disciplines
             </span>
@@ -269,10 +269,10 @@ export const FacultiesPage: React.FC = () => {
                   className="p-4 rounded-2xl border border-[#EAEAEA] hover:border-neutral-300 hover:shadow-sm transition-all flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 overflow-hidden">
-                    <img
+                    <UserAvatar
                       src={member.avatar_url}
                       alt={member.full_name}
-                      className="w-11 h-11 rounded-xl object-cover shrink-0"
+                      className="w-11 h-11 rounded-xl shrink-0"
                     />
                     <div className="overflow-hidden">
                       <h5 className="font-bold text-xs text-[#111111] truncate">{member.full_name}</h5>

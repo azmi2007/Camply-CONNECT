@@ -1,13 +1,18 @@
 import { create } from 'zustand';
-import { FacultyInfo, Profile, NotificationItem } from '../types';
+import { ConnectionRequest, FacultyInfo, Profile, NotificationItem } from '../types';
 import { FACULTIES_DATA } from '../data/mockData';
-import { createMockMembers, createMockNotifications } from '../data/mockState';
+import {
+  createMockConnectionRequests,
+  createMockMembers,
+  createMockNotifications
+} from '../data/mockState';
 import { isSupabaseConfigured } from '../lib/supabase/client';
 import {
-  acceptConnection as acceptConnectionRemote,
   fetchCommunity,
+  fetchNotifications as fetchNotificationsRemote,
   markAllNotificationsRead as markAllNotificationsReadRemote,
   markNotificationRead as markNotificationReadRemote,
+  respondToConnectionRequest as respondToConnectionRequestRemote,
   sendConnectionRequest as sendConnectionRequestRemote,
   sendMessage as sendMessageRemote,
   toggleFollow as toggleFollowRemote
@@ -29,14 +34,18 @@ interface CommunityState {
   sentRequestIds: string[];
   connectedIds: string[];
   followingIds: string[];
+  incomingRequests: ConnectionRequest[];
   messages: DirectMessage[];
   notifications: NotificationItem[];
+  isLoading: boolean;
+  error: string | null;
   searchQuery: string;
   selectedFaculty: string;
   selectedRole: string;
   loadCommunity: () => Promise<void>;
+  refreshNotifications: () => Promise<void>;
   sendConnectionRequest: (targetMemberId: string) => Promise<void>;
-  acceptConnection: (targetMemberId: string) => Promise<void>;
+  respondToConnectionRequest: (requestId: string, accept: boolean) => Promise<boolean>;
   toggleFollow: (targetMemberId: string) => Promise<void>;
   sendMessageToMember: (recipientId: string, text: string) => Promise<void>;
   markNotificationRead: (notifId: string) => Promise<void>;
@@ -50,16 +59,20 @@ export const useCommunityStore = create<CommunityState>((set, get) => ({
   members: isSupabaseConfigured ? [] : createMockMembers(),
   faculties: FACULTIES_DATA,
   sentRequestIds: [],
-  connectedIds: isSupabaseConfigured ? [] : ['user-alumni-01'],
+  connectedIds: isSupabaseConfigured ? [] : ['user-alumni-01'], // Sarah is connected initially in demo mode
   followingIds: isSupabaseConfigured ? [] : ['user-alumni-01', 'user-lecturer-01'],
+  incomingRequests: isSupabaseConfigured ? [] : createMockConnectionRequests(),
   messages: [],
   notifications: isSupabaseConfigured ? [] : createMockNotifications(),
+  isLoading: isSupabaseConfigured,
+  error: null,
   searchQuery: '',
   selectedFaculty: 'All',
   selectedRole: 'All',
 
   loadCommunity: async () => {
     if (!isSupabaseConfigured) return;
+    set({ isLoading: true, error: null });
     try {
       const snapshot = await fetchCommunity(getCurrentUserId());
       set({
@@ -68,11 +81,28 @@ export const useCommunityStore = create<CommunityState>((set, get) => ({
         sentRequestIds: snapshot.sentRequestIds,
         connectedIds: snapshot.connectedIds,
         followingIds: snapshot.followingIds,
+        incomingRequests: snapshot.incomingRequests,
         messages: snapshot.messages,
-        notifications: snapshot.notifications
+        notifications: snapshot.notifications,
+        isLoading: false
       });
     } catch (error) {
       console.error('Unable to load community data:', error);
+      set({
+        isLoading: false,
+        error: error instanceof Error ? error.message : 'Unable to load community data.'
+      });
+    }
+  },
+
+  refreshNotifications: async () => {
+    const currentUserId = getCurrentUserId();
+    if (!isSupabaseConfigured || !currentUserId) return;
+    try {
+      const notifications = await fetchNotificationsRemote(currentUserId);
+      set({ notifications });
+    } catch (error) {
+      console.error('Unable to refresh notifications:', error);
     }
   },
 
@@ -100,26 +130,35 @@ export const useCommunityStore = create<CommunityState>((set, get) => ({
     set((current) => ({ sentRequestIds: [...current.sentRequestIds, targetMemberId] }));
   },
 
-  acceptConnection: async (targetMemberId) => {
-    if (!useAuthStore.getState().isAuthenticated) return;
+  respondToConnectionRequest: async (requestId, accept) => {
+    if (!useAuthStore.getState().isAuthenticated) return false;
     const currentUserId = getCurrentUserId();
-    if (currentUserId && targetMemberId === currentUserId) return;
+    if (!currentUserId) return false;
 
-    if (isSupabaseConfigured && currentUserId) {
+    const request = get().incomingRequests.find((item) => item.id === requestId);
+    if (!request) return false;
+
+    if (isSupabaseConfigured) {
       try {
-        await acceptConnectionRemote(currentUserId, targetMemberId);
+        await respondToConnectionRequestRemote(requestId, currentUserId, accept);
       } catch (error) {
-        console.error('Unable to accept the connection request:', error);
-        return;
+        console.error('Unable to respond to the connection request:', error);
+        return false;
       }
     }
 
     set((state) => ({
-      connectedIds: state.connectedIds.includes(targetMemberId)
-        ? state.connectedIds
-        : [...state.connectedIds, targetMemberId],
-      sentRequestIds: state.sentRequestIds.filter((id) => id !== targetMemberId)
+      connectedIds:
+        accept && !state.connectedIds.includes(request.sender_id)
+          ? [...state.connectedIds, request.sender_id]
+          : state.connectedIds,
+      sentRequestIds: accept
+        ? state.sentRequestIds.filter((id) => id !== request.sender_id)
+        : state.sentRequestIds,
+      incomingRequests: state.incomingRequests.filter((item) => item.id !== requestId)
     }));
+
+    return true;
   },
 
   toggleFollow: async (targetMemberId) => {

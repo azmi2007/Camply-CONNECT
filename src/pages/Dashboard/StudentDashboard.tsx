@@ -5,6 +5,7 @@ import { useEventStore } from '../../store/useEventStore';
 import { useCareerStore } from '../../store/useCareerStore';
 import { useCommunityStore } from '../../store/useCommunityStore';
 import { RoleBadge } from '../../components/ui/RoleBadge';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { Button } from '../../components/ui/Button';
 import {
   Calendar,
@@ -54,10 +55,10 @@ export const StudentDashboard: React.FC = () => {
       {/* Top Welcome Banner */}
       <div className="bg-white rounded-3xl border border-[#EAEAEA] p-6 sm:p-8 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <img
-            src={user?.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=256'}
+          <UserAvatar
+            src={user?.avatar_url}
             alt="User avatar"
-            className="w-16 h-16 rounded-2xl object-cover border border-neutral-200"
+            className="w-16 h-16 rounded-2xl border border-neutral-200"
           />
           <div>
             <div className="flex items-center gap-2">
@@ -211,10 +212,10 @@ export const StudentDashboard: React.FC = () => {
               {recommendedMentors.map((mentor) => (
                 <div key={mentor.id} className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-100">
                   <div className="flex items-center gap-3 mb-2">
-                    <img
+                    <UserAvatar
                       src={mentor.avatar_url}
                       alt={mentor.full_name}
-                      className="w-10 h-10 rounded-xl object-cover"
+                      className="w-10 h-10 rounded-xl"
                     />
                     <div>
                       <h5 className="font-bold text-neutral-900 text-xs">{mentor.full_name}</h5>

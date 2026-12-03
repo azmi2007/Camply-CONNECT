@@ -6,3 +6,4 @@ export * from './jobs';
 export * from './community';
 export * from './mentorship';
 export * from './clickup';
+export * from './storage';
