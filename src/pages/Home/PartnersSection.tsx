@@ -19,7 +19,6 @@ export const PartnersSection: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-2.5">
-            <span className="h-2 w-2 rounded-full bg-[#7865F5]" />
             <span className="text-xs font-bold uppercase tracking-wider text-[#6752EE] dark:text-[#5A46D6]">
               Partner Universities & Faculties
             </span>

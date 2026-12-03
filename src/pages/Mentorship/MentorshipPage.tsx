@@ -52,8 +52,7 @@ export const MentorshipPage: React.FC = () => {
     <div className="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center gap-2 mb-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#7865F5]" />
+        <div className="mb-2">
           <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
             Alumni & Faculty Mentorship
           </span>

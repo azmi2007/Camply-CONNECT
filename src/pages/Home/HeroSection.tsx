@@ -56,7 +56,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ alumni, event, job, me
               transition={{ duration: 0.45 }}
               className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F8F8F8] text-neutral-800 text-xs font-semibold mb-6 border border-[#EAEAEA]"
             >
-              <span className="w-2 h-2 rounded-full bg-[#7865F5] animate-pulse" />
               <span>University Networking & Career Ecosystem</span>
             </motion.div>
 

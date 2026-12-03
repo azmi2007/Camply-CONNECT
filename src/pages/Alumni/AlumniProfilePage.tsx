@@ -904,7 +904,6 @@ export const AlumniProfilePage: React.FC = () => {
           {profile.is_mentor_available && !isOwnProfile && (
             <div className="bg-[#111111] text-white rounded-3xl p-6 shadow-sm">
               <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-semibold mb-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span>Available for Mentorship</span>
               </div>
               <h4 className="font-bold text-sm mb-2">Book a 1-on-1 Session</h4>

@@ -59,7 +59,6 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onRequestMentors
       {/* Action Footer */}
       <div className="pt-4 mt-2 border-t border-neutral-100 flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-xs text-emerald-600 font-medium">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
           <span>Accepting Mentees</span>
         </div>
 

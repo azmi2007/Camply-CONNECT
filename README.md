@@ -21,6 +21,9 @@
   - Profile owners can edit their profile inline with pencil controls for biography, professional experience, education, skills, featured initiative, and external links.
   - Settings supports avatar uploads (JPG/PNG/WebP/GIF up to 5 MB) backed by the public `avatars` Supabase Storage bucket.
   - Missing avatars fall back to a neutral user icon instead of a placeholder photo.
+- **Consistent Role & Status UI**:
+  - Role badges use one compact, title-case pill style that mirrors employment-type badges, while keeping a distinct color per role.
+  - Decorative dots around headings, eyebrows, and status labels are removed; only real state markers remain, such as unread notifications and calendar event dots.
 - **Role-Dedicated Dashboards & Admin Consoles**:
   - **Student Dashboard**: Registered events, recommended internships, mentors, and saved opportunities.
   - **Alumni Dashboard**: Mentorship inquiry management (accept/decline), published vacancies, and workshop hosting.

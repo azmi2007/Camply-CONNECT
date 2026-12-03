@@ -110,8 +110,7 @@ export const CalendarPage: React.FC = () => {
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Events Directory</span>
           </Link>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#7865F5]" />
+          <div className="mb-1">
             <span className="text-xs font-bold uppercase tracking-wider text-[#929292]">
               Full Campus Calendar
             </span>

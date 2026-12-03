@@ -115,12 +115,9 @@ export const HomePage: React.FC = () => {
               <div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#7865F5]" />
-                      <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
-                        Featured Campus Events
-                      </h2>
-                    </div>
+                    <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
+                      Featured Campus Events
+                    </h2>
                     <p className="text-xs sm:text-sm text-[#929292] mt-1">
                       Academic seminars, interactive workshops, and high-impact campus gatherings.
                     </p>
@@ -174,12 +171,9 @@ export const HomePage: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-6">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#7865F5]" />
-                      <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
-                        Featured Alumni Leaders
-                      </h2>
-                    </div>
+                    <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
+                      Featured Alumni Leaders
+                    </h2>
                     <p className="text-xs sm:text-sm text-[#929292] mt-1">
                       Connect with graduates working at top global tech, consulting, and creative companies.
                     </p>
@@ -209,12 +203,9 @@ export const HomePage: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-6">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#16A36A]" />
-                      <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
-                        Active Campus Innovators
-                      </h2>
-                    </div>
+                    <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
+                      Active Campus Innovators
+                    </h2>
                     <p className="text-xs sm:text-sm text-[#929292] mt-1">
                       Students, alumni, and lecturers driving high-impact initiatives across the campus ecosystem.
                     </p>
@@ -271,7 +262,6 @@ export const HomePage: React.FC = () => {
 
                         <div className="pt-3 mt-4 border-t border-neutral-100 flex items-center justify-between text-[11px]">
                           <span className="text-[#16A36A] font-semibold flex items-center gap-1 truncate">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#16A36A] animate-pulse shrink-0" />
                             <span className="truncate">{innovator.activity_indicator || 'Active contributor'}</span>
                           </span>
                           <span className="text-[#111111] font-bold shrink-0 group-hover:underline ml-2">
@@ -288,12 +278,9 @@ export const HomePage: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-6">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                      <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
-                        Career & Internship Opportunities
-                      </h2>
-                    </div>
+                    <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
+                      Career & Internship Opportunities
+                    </h2>
                     <p className="text-xs sm:text-sm text-[#929292] mt-1">
                       Exclusive student internships, entry-level vacancies, and campus fellowships.
                     </p>

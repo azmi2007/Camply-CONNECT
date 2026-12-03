@@ -94,8 +94,7 @@ export const FacultiesPage: React.FC = () => {
       {/* Header */}
       <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#7865F5]" />
+          <div className="mb-2">
             <span className="text-xs font-bold uppercase tracking-wider text-[#929292]">
               Academic Disciplines
             </span>
