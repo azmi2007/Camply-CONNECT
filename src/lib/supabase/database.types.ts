@@ -163,6 +163,7 @@ export type Database = {
           receiver_id: string | null;
           status?: string;
           note?: string | null;
+          updated_at?: string | null;
         }
       >;
       companies: Table<
@@ -656,6 +657,18 @@ export type Database = {
       current_profile_id: {
         Args: Record<string, never>;
         Returns: string | null;
+      };
+      get_profile_connections: {
+        Args: {
+          target_profile_id: string;
+        };
+        Returns: { related_profile_id: string }[];
+      };
+      get_profile_network: {
+        Args: {
+          target_profile_id: string;
+        };
+        Returns: { related_profile_id: string; relation: string }[];
       };
       is_admin: {
         Args: Record<string, never>;
