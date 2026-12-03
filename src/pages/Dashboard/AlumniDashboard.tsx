@@ -5,6 +5,7 @@ import { useEventStore } from '../../store/useEventStore';
 import { useCareerStore } from '../../store/useCareerStore';
 import { useMentorshipStore } from '../../store/useMentorshipStore';
 import { RoleBadge } from '../../components/ui/RoleBadge';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { Button } from '../../components/ui/Button';
 import { CreateEventModal } from '../../components/forms/CreateEventModal';
 import { PostJobModal } from '../../components/forms/PostJobModal';
@@ -39,10 +40,10 @@ export const AlumniDashboard: React.FC = () => {
       {/* Top Banner */}
       <div className="bg-white rounded-3xl border border-[#EAEAEA] p-6 sm:p-8 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <img
-            src={user?.avatar_url || 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=256'}
+          <UserAvatar
+            src={user?.avatar_url}
             alt="Alumni Avatar"
-            className="w-16 h-16 rounded-2xl object-cover border border-neutral-200"
+            className="w-16 h-16 rounded-2xl border border-neutral-200"
           />
           <div>
             <div className="flex items-center gap-2">

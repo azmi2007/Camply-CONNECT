@@ -2,6 +2,7 @@ import React from 'react';
 import { Briefcase, GraduationCap, UserPlus, Check, Sparkles } from 'lucide-react';
 import { Profile } from '../../types';
 import { RoleBadge } from '../ui/RoleBadge';
+import { UserAvatar } from '../ui/UserAvatar';
 import { useCommunityStore } from '../../store/useCommunityStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useRequireAuthentication } from '../../features/auth/useRequireAuthentication';
@@ -43,10 +44,10 @@ export const AlumniCard: React.FC<AlumniCardProps> = ({ alumni, onSelect }) => {
         {/* Header: Avatar + Role Badge + Mentorship Tag */}
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="relative">
-            <img
+            <UserAvatar
               src={alumni.avatar_url}
               alt={alumni.full_name}
-              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-neutral-200 group-hover:scale-105 transition-transform duration-300"
+              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-neutral-200 group-hover:scale-105 transition-transform duration-300"
             />
             {alumni.is_mentor_available && (
               <span

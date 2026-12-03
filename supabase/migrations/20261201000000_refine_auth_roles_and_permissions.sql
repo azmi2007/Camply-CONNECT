@@ -740,8 +740,9 @@ BEGIN
     FROM jsonb_object_keys(profile_updates) AS keys(field)
     WHERE field NOT IN (
       'full_name', 'avatar_url', 'cover_url', 'bio', 'headline', 'university', 'faculty',
-      'major', 'location', 'industry', 'interests', 'current_company', 'current_position',
-      'department', 'linkedin_url', 'github_url', 'portfolio_url'
+      'major', 'location', 'industry', 'interests', 'skills', 'project_title', 'achievement',
+      'current_company', 'current_position', 'department', 'linkedin_url', 'github_url',
+      'portfolio_url'
     )
   ) THEN
     RAISE EXCEPTION 'Profile update contains protected fields';
@@ -761,7 +762,7 @@ BEGIN
   FROM public.user_roles ur
   JOIN public.profiles p ON p.id = ur.user_id
   WHERE ur.user_id = auth.uid()
-    AND ur.role = requested_role;
+    AND ur.role = update_own_profile.requested_role;
   IF NOT FOUND OR account_state <> 'ACTIVE' THEN
     RAISE EXCEPTION 'Role is not assigned to this active account';
   END IF;
@@ -802,6 +803,13 @@ BEGIN
           THEN ARRAY(SELECT jsonb_array_elements_text(profile_updates -> 'interests'))
         ELSE interests
       END,
+      skills = CASE
+        WHEN profile_updates ? 'skills' AND jsonb_typeof(profile_updates -> 'skills') = 'array'
+          THEN ARRAY(SELECT jsonb_array_elements_text(profile_updates -> 'skills'))
+        ELSE skills
+      END,
+      project_title = CASE WHEN profile_updates ? 'project_title' THEN profile_updates ->> 'project_title' ELSE project_title END,
+      achievement = CASE WHEN profile_updates ? 'achievement' THEN profile_updates ->> 'achievement' ELSE achievement END,
       current_company = CASE WHEN profile_updates ? 'current_company' THEN profile_updates ->> 'current_company' ELSE current_company END,
       current_position = CASE WHEN profile_updates ? 'current_position' THEN profile_updates ->> 'current_position' ELSE current_position END,
       department = CASE WHEN profile_updates ? 'department' THEN profile_updates ->> 'department' ELSE department END,
@@ -1923,3 +1931,52 @@ $$;
 
 REVOKE ALL ON FUNCTION public.get_profile_connections(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_profile_connections(UUID) TO authenticated;
+
+-- Public avatar storage. Files live under <profile-id>/<filename>, and each
+-- authenticated user may only write inside their own profile folder.
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'avatars',
+  'avatars',
+  true,
+  5242880,
+  ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+)
+ON CONFLICT (id) DO UPDATE
+SET public = EXCLUDED.public,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS "Avatar images are publicly readable" ON storage.objects;
+CREATE POLICY "Avatar images are publicly readable"
+  ON storage.objects FOR SELECT
+  USING (bucket_id = 'avatars');
+
+DROP POLICY IF EXISTS "Users can upload their own avatar" ON storage.objects;
+CREATE POLICY "Users can upload their own avatar"
+  ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'avatars'
+    AND (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+DROP POLICY IF EXISTS "Users can update their own avatar" ON storage.objects;
+CREATE POLICY "Users can update their own avatar"
+  ON storage.objects FOR UPDATE TO authenticated
+  USING (
+    bucket_id = 'avatars'
+    AND (storage.foldername(name))[1] = auth.uid()::text
+  )
+  WITH CHECK (
+    bucket_id = 'avatars'
+    AND (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+DROP POLICY IF EXISTS "Users can delete their own avatar" ON storage.objects;
+CREATE POLICY "Users can delete their own avatar"
+  ON storage.objects FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'avatars'
+    AND (storage.foldername(name))[1] = auth.uid()::text
+  );

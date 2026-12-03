@@ -4,6 +4,7 @@ import { useCommunityStore } from '../../store/useCommunityStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { Button } from '../../components/ui/Button';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import {
   Search,
   GraduationCap,
@@ -88,8 +89,7 @@ export const AlumniPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#7865F5]" />
+          <div className="mb-2">
             <span className="text-xs font-bold uppercase tracking-wider text-[#929292]">
               Alumni Relations & Directory
             </span>
@@ -225,10 +225,10 @@ export const AlumniPage: React.FC = () => {
                 <div>
                   <div className="flex items-start justify-between gap-3 mb-4">
                     <div className="relative">
-                      <img
+                      <UserAvatar
                         src={alum.avatar_url}
                         alt={alum.full_name}
-                        className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-neutral-200 group-hover:scale-105 transition-transform duration-300"
+                        className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-neutral-200 group-hover:scale-105 transition-transform duration-300"
                       />
                       {alum.is_mentor_available && (
                         <span

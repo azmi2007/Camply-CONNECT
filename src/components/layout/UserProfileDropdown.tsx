@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { RoleBadge } from '../ui/RoleBadge';
+import { UserAvatar } from '../ui/UserAvatar';
 import { getAuthorizedDashboardRoute, hasPermission } from '../../features/permissions/permissions';
 
 export const UserProfileDropdown: React.FC = () => {
@@ -58,10 +59,11 @@ export const UserProfileDropdown: React.FC = () => {
         className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-[#EAEAEA] dark:border-[#2C2F38] hover:border-neutral-300 transition-colors bg-white dark:bg-[#20232B] shadow-2xs"
         aria-label="User profile menu"
       >
-        <img
+        <UserAvatar
           src={user.avatar_url}
           alt={user.full_name}
-          className="w-7 h-7 rounded-full object-cover"
+          className="w-7 h-7 rounded-full"
+          iconClassName="h-4 w-4"
         />
         <span className="hidden sm:inline text-sm font-semibold text-[#111111] dark:text-[#F5F5F5] max-w-[100px] truncate">
           {user.full_name.split(' ')[0]}
@@ -75,10 +77,11 @@ export const UserProfileDropdown: React.FC = () => {
       {open && (
         <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-[#181A20] rounded-2xl shadow-2xl border border-[#EAEAEA] dark:border-[#2C2F38] p-3 z-50">
           <div className="flex items-center gap-3 p-2 border-b border-neutral-100 dark:border-[#2C2F38] pb-3 mb-2">
-            <img
+            <UserAvatar
               src={user.avatar_url}
               alt={user.full_name}
-              className="w-10 h-10 rounded-xl object-cover"
+              className="w-10 h-10 rounded-xl"
+              iconClassName="h-5 w-5"
             />
             <div className="overflow-hidden">
               <h5 className="font-bold text-[#111111] dark:text-[#F5F5F5] text-sm truncate">

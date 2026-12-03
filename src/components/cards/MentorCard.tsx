@@ -2,6 +2,7 @@ import React from 'react';
 import { Sparkles, Calendar, MessageSquare, Check, ArrowRight } from 'lucide-react';
 import { Profile } from '../../types';
 import { RoleBadge } from '../ui/RoleBadge';
+import { UserAvatar } from '../ui/UserAvatar';
 
 interface MentorCardProps {
   mentor: Profile;
@@ -15,10 +16,10 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onRequestMentors
         {/* Mentor Top Info */}
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
-            <img
+            <UserAvatar
               src={mentor.avatar_url}
               alt={mentor.full_name}
-              className="w-14 h-14 rounded-2xl object-cover border border-neutral-200"
+              className="w-14 h-14 rounded-2xl border border-neutral-200"
             />
             <div>
               <h4 className="font-bold text-neutral-900 text-base group-hover:text-[#7865F5] transition-colors">
@@ -58,7 +59,6 @@ export const MentorCard: React.FC<MentorCardProps> = ({ mentor, onRequestMentors
       {/* Action Footer */}
       <div className="pt-4 mt-2 border-t border-neutral-100 flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-xs text-emerald-600 font-medium">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
           <span>Accepting Mentees</span>
         </div>
 

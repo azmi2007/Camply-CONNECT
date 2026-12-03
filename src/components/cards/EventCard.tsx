@@ -2,6 +2,7 @@ import React from 'react';
 import { Clock, MapPin, Users, Bookmark, Check } from 'lucide-react';
 import { EventItem } from '../../types';
 import { RoleBadge } from '../ui/RoleBadge';
+import { UserAvatar } from '../ui/UserAvatar';
 import { formatDate } from '../../lib/utils';
 import { useEventStore } from '../../store/useEventStore';
 import { useRequireAuthentication } from '../../features/auth/useRequireAuthentication';
@@ -112,10 +113,11 @@ export const EventCard: React.FC<EventCardProps> = ({ event, onSelect }) => {
       <div className="px-5 pb-5 pt-3 border-t border-neutral-100 flex items-center justify-between">
         {event.organizer && (
           <div className="flex items-center gap-2">
-            <img
+            <UserAvatar
               src={event.organizer.avatar_url}
               alt={event.organizer.full_name}
-              className="w-7 h-7 rounded-full object-cover border border-neutral-200"
+              className="w-7 h-7 rounded-full border border-neutral-200"
+              iconClassName="h-4 w-4"
             />
             <div className="flex flex-col">
               <span className="text-xs font-medium text-neutral-900 leading-tight">
