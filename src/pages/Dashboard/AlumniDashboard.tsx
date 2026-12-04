@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useEventStore } from '../../store/useEventStore';
 import { useCareerStore } from '../../store/useCareerStore';
-import { useMentorshipStore } from '../../store/useMentorshipStore';
 import { useCommunityStore } from '../../store/useCommunityStore';
+import { useMentorshipStore } from '../../store/useMentorshipStore';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { UserAvatar } from '../../components/ui/UserAvatar';
 import { Button } from '../../components/ui/Button';
@@ -56,6 +56,7 @@ export const AlumniDashboard: React.FC = () => {
 
   const myEvents = events.filter((e) => e.organizer_id === user?.id || e.category === 'Workshop');
   const myJobs = jobs.filter((j) => j.poster_id === user?.id || j.employment_type === 'Internship');
+  const myRequests = requests.filter((req) => !user?.id || req.mentor_id === user.id);
 
   const upcomingSchedule = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -77,7 +78,7 @@ export const AlumniDashboard: React.FC = () => {
   const stats = [
     { label: 'Connections', value: connectedIds.length, icon: Users, iconClass: 'text-[#7865F5]', hint: 'Your network' },
     { label: 'Followers', value: followersCount, icon: UserPlus, iconClass: 'text-emerald-600', hint: 'People following you' },
-    { label: 'Mentorship Inquiries', value: requests.length, icon: MessageSquare, iconClass: 'text-[#7865F5]', hint: 'Active requests' },
+    { label: 'Mentorship Inquiries', value: myRequests.length, icon: MessageSquare, iconClass: 'text-[#7865F5]', hint: 'Directed to you' },
     { label: 'Upcoming Events', value: upcomingSchedule.length, icon: CalendarDays, iconClass: 'text-amber-500', hint: 'On your calendar' }
   ];
 
@@ -93,12 +94,20 @@ export const AlumniDashboard: React.FC = () => {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
-                Welcome back, {user?.full_name?.split(' ')[0] || 'Sarah'}!
+                Welcome back, {user?.full_name?.split(' ')[0] || 'Alumni'}!
               </h2>
               <RoleBadge role="ALUMNI" size="sm" />
             </div>
             <p className="text-xs sm:text-sm text-neutral-500 mt-1">
-              {user?.current_position} at <strong>{user?.current_company || 'Stripe'}</strong> • Class of {user?.graduation_year || 2021}
+              {[
+                user?.current_position && user?.current_company
+                  ? `${user.current_position} at ${user.current_company}`
+                  : user?.current_position || user?.current_company,
+                user?.graduation_year ? `Class of ${user.graduation_year}` : null,
+                user?.university
+              ]
+                .filter(Boolean)
+                .join(' • ') || 'Alumni Workspace'}
             </p>
           </div>
         </div>
@@ -150,36 +159,40 @@ export const AlumniDashboard: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-3">
-            {requests.map((req) => (
-              <div key={req.id} className="p-4 rounded-2xl bg-neutral-50 border border-neutral-100 flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-neutral-900 text-xs">{req.topic}</h4>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-amber-100 text-amber-800">
-                    {req.status}
-                  </span>
-                </div>
-                <p className="text-xs text-neutral-600 italic">"{req.message}"</p>
-                {req.preferred_schedule && (
-                  <p className="text-[11px] text-neutral-400">Preferred: {req.preferred_schedule}</p>
-                )}
-                {req.status === 'PENDING' && (
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-200/60 mt-1">
-                    <button
-                      onClick={() => updateRequestStatus(req.id, 'REJECTED')}
-                      className="px-3 py-1 rounded-full text-xs font-semibold text-neutral-600 hover:bg-neutral-200/60"
-                    >
-                      Decline
-                    </button>
-                    <button
-                      onClick={() => updateRequestStatus(req.id, 'ACCEPTED')}
-                      className="px-3 py-1 rounded-full text-xs font-semibold bg-[#111111] text-white hover:bg-black"
-                    >
-                      Accept Mentee
-                    </button>
+            {myRequests.length === 0 ? (
+              <p className="text-xs text-neutral-400 py-4">No mentorship inquiries yet.</p>
+            ) : (
+              myRequests.map((req) => (
+                <div key={req.id} className="p-4 rounded-2xl bg-neutral-50 border border-neutral-100 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-bold text-neutral-900 text-xs">{req.topic}</h4>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-amber-100 text-amber-800">
+                      {req.status}
+                    </span>
                   </div>
-                )}
-              </div>
-            ))}
+                  <p className="text-xs text-neutral-600 italic">"{req.message}"</p>
+                  {req.preferred_schedule && (
+                    <p className="text-[11px] text-neutral-400">Preferred: {req.preferred_schedule}</p>
+                  )}
+                  {req.status === 'PENDING' && (
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-200/60 mt-1">
+                      <button
+                        onClick={() => void updateRequestStatus(req.id, 'REJECTED')}
+                        className="px-3 py-1 rounded-full text-xs font-semibold text-neutral-600 hover:bg-neutral-200/60"
+                      >
+                        Decline
+                      </button>
+                      <button
+                        onClick={() => void updateRequestStatus(req.id, 'ACCEPTED')}
+                        className="px-3 py-1 rounded-full text-xs font-semibold bg-[#111111] text-white hover:bg-black"
+                      >
+                        Accept Mentee
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         </div>
 
