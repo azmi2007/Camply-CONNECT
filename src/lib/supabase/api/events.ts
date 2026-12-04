@@ -1,6 +1,7 @@
 import { CreateEventInput, EventItem } from '../../../types';
 import { toEvent, toProfile } from '../mappers';
 import { db, rowsOrThrow } from './client';
+import { isPublicMemberProfile } from './profiles';
 
 const profileSummary = (row: ReturnType<typeof toProfile>) => ({
   full_name: row.full_name,
@@ -15,7 +16,12 @@ export const fetchEvents = async (currentProfileId?: string): Promise<EventItem[
     db().from('profiles').select('*')
   ]);
 
-  const profiles = new Map(rowsOrThrow(profileRows).map((row) => [row.id, toProfile(row)]));
+  const profiles = new Map(
+    rowsOrThrow(profileRows)
+      .map(toProfile)
+      .filter(isPublicMemberProfile)
+      .map((row) => [row.id, row])
+  );
   const savedEventIds = new Set<string>();
   const registeredEventIds = new Set<string>();
 

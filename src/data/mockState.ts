@@ -22,8 +22,14 @@ const clone = <T>(value: T): T => {
   return JSON.parse(JSON.stringify(value)) as T;
 };
 
-export const createMockEvents = (): EventItem[] => clone(INITIAL_EVENTS);
-export const createMockJobs = (): JobVacancy[] => clone(INITIAL_JOBS);
+export const createMockEvents = (): EventItem[] =>
+  clone(INITIAL_EVENTS).map((event) =>
+    event.organizer?.role === 'ADMIN' ? { ...event, organizer: undefined } : event
+  );
+export const createMockJobs = (): JobVacancy[] =>
+  clone(INITIAL_JOBS).map((job) =>
+    job.poster?.role === 'ADMIN' ? { ...job, poster: undefined } : job
+  );
 export const createMockMembers = (): Profile[] => clone(INITIAL_MEMBERS);
 export const createMockNotifications = (): NotificationItem[] => clone(INITIAL_NOTIFICATIONS);
 
