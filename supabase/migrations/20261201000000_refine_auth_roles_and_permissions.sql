@@ -629,6 +629,24 @@ BEGIN
   WHERE id = target_user_role_id
   RETURNING * INTO updated_row;
 
+  -- Keep legacy public directory columns on profiles synchronized with approved role decisions.
+  IF next_status = 'APPROVED' THEN
+    UPDATE public.profiles
+    SET role = updated_row.role::text::public.user_role,
+        verification_status = 'VERIFIED'::public.profile_verification_status,
+        updated_at = now()
+    WHERE id = updated_row.user_id;
+  ELSIF next_status = 'REJECTED' AND NOT EXISTS (
+    SELECT 1 FROM public.user_roles
+    WHERE user_id = updated_row.user_id
+      AND verification_status = 'APPROVED'
+  ) THEN
+    UPDATE public.profiles
+    SET verification_status = 'REJECTED'::public.profile_verification_status,
+        updated_at = now()
+    WHERE id = updated_row.user_id;
+  END IF;
+
   INSERT INTO public.verification_audit_logs (
     user_role_id, action, previous_status, new_status, performed_by, reason
   )
@@ -740,9 +758,9 @@ BEGIN
     FROM jsonb_object_keys(profile_updates) AS keys(field)
     WHERE field NOT IN (
       'full_name', 'avatar_url', 'cover_url', 'bio', 'headline', 'university', 'faculty',
-      'major', 'location', 'industry', 'interests', 'skills', 'project_title', 'achievement',
-      'current_company', 'current_position', 'department', 'linkedin_url', 'github_url',
-      'portfolio_url'
+      'major', 'location', 'industry', 'interests', 'skills', 'is_mentor_available',
+      'mentor_expertise', 'project_title', 'achievement', 'current_company',
+      'current_position', 'department', 'linkedin_url', 'github_url', 'portfolio_url'
     )
   ) THEN
     RAISE EXCEPTION 'Profile update contains protected fields';
@@ -807,6 +825,16 @@ BEGIN
         WHEN profile_updates ? 'skills' AND jsonb_typeof(profile_updates -> 'skills') = 'array'
           THEN ARRAY(SELECT jsonb_array_elements_text(profile_updates -> 'skills'))
         ELSE skills
+      END,
+      is_mentor_available = CASE
+        WHEN profile_updates ? 'is_mentor_available'
+          THEN (profile_updates ->> 'is_mentor_available')::BOOLEAN
+        ELSE is_mentor_available
+      END,
+      mentor_expertise = CASE
+        WHEN profile_updates ? 'mentor_expertise' AND jsonb_typeof(profile_updates -> 'mentor_expertise') = 'array'
+          THEN ARRAY(SELECT jsonb_array_elements_text(profile_updates -> 'mentor_expertise'))
+        ELSE mentor_expertise
       END,
       project_title = CASE WHEN profile_updates ? 'project_title' THEN profile_updates ->> 'project_title' ELSE project_title END,
       achievement = CASE WHEN profile_updates ? 'achievement' THEN profile_updates ->> 'achievement' ELSE achievement END,

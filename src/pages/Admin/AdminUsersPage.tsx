@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
+import { AlertCircle, RefreshCw, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { supabase } from '../../lib/supabase/client';
@@ -39,6 +39,7 @@ const ADMIN_PERMISSIONS = [
 const ASSIGNABLE_ROLES: UserRole[] = ['STUDENT', 'ALUMNI', 'LECTURER', 'ADMIN'];
 
 export const AdminUsersPage: React.FC = () => {
+  const currentUserId = useAuthStore((state) => state.user?.id);
   const permissions = useAuthStore((state) => state.adminPermissions);
   const canManageUsers = permissions.includes('users.manage') || permissions.includes('admin.manage');
   const isSuperAdmin = permissions.includes('admin.manage');
@@ -203,6 +204,48 @@ export const AdminUsersPage: React.FC = () => {
     });
   };
 
+  const deleteUserAccount = (user: ManagedUser) => {
+    if (!supabase) {
+      setError('Configure Supabase to manage accounts.');
+      return;
+    }
+    if (user.id === currentUserId) {
+      setError('You cannot permanently delete your own administrator account.');
+      return;
+    }
+    const reason = reasons[user.id]?.trim() || '';
+    if (!reason) {
+      setError('Provide a reason before permanently deleting an account.');
+      return;
+    }
+    if (!window.confirm(`Permanently delete ${user.full_name} (${user.email})? This cannot be undone.`)) {
+      return;
+    }
+
+    const client = supabase;
+    void runAction(`delete:${user.id}`, async () => {
+      const { data, error: fnError } = await client.functions.invoke<{ error?: string }>(
+        'admin-delete-user',
+        { body: { targetUserId: user.id, reason } }
+      );
+      if (fnError) {
+        let message = fnError.message;
+        const context = (fnError as { context?: Response }).context;
+        if (context && typeof context.json === 'function') {
+          try {
+            const parsed = (await context.json()) as { error?: string };
+            if (parsed?.error) message = parsed.error;
+          } catch {
+            // Keep default message.
+          }
+        }
+        return { error: { message } };
+      }
+      if (data?.error) return { error: { message: data.error } };
+      return { error: null };
+    });
+  };
+
   return (
     <main className="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -356,10 +399,24 @@ export const AdminUsersPage: React.FC = () => {
                               ...current,
                               [user.id]: event.target.value
                             }))}
-                            placeholder="Required for suspension or disabling"
+                            placeholder="Required for suspension, disabling, or deletion"
                             className="mt-1.5 w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs dark:border-[#2C2F38] dark:bg-[#20232B] dark:text-white"
                           />
                         </label>
+                        {isSuperAdmin && user.id !== currentUserId && (
+                          <div className="sm:col-span-2 flex justify-end">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="danger"
+                              isLoading={pendingAction === `delete:${user.id}`}
+                              onClick={() => deleteUserAccount(user)}
+                              icon={<Trash2 aria-hidden="true" className="h-3.5 w-3.5" />}
+                            >
+                              Delete account
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

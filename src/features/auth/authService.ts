@@ -528,7 +528,7 @@ export const authService = {
       };
     }
 
-    const safeUpdates: Record<string, string | string[]> = {
+    const safeUpdates: Record<string, string | boolean | string[]> = {
       ...(typeof updates.full_name === 'string' ? { full_name: updates.full_name.trim() } : {}),
       ...(typeof updates.avatar_url === 'string' ? { avatar_url: updates.avatar_url.trim() } : {}),
       ...(typeof updates.cover_url === 'string' ? { cover_url: updates.cover_url.trim() } : {}),
@@ -541,6 +541,12 @@ export const authService = {
       ...(typeof updates.industry === 'string' ? { industry: updates.industry.trim() } : {}),
       ...(Array.isArray(updates.interests) ? { interests: updates.interests } : {}),
       ...(Array.isArray(updates.skills) ? { skills: updates.skills } : {}),
+      ...(typeof updates.is_mentor_available === 'boolean'
+        ? { is_mentor_available: updates.is_mentor_available }
+        : {}),
+      ...(Array.isArray(updates.mentor_expertise)
+        ? { mentor_expertise: updates.mentor_expertise }
+        : {}),
       ...(typeof updates.project_title === 'string'
         ? { project_title: updates.project_title.trim() }
         : {}),

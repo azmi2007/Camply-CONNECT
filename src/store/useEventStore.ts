@@ -45,7 +45,7 @@ const persist = (events: EventItem[]) => {
 const currentProfileId = () => useAuthStore.getState().user?.id;
 
 export const useEventStore = create<EventState>((set, get) => ({
-  events: getInitialEvents(),
+  events: isSupabaseConfigured ? [] : getInitialEvents(),
   selectedCategory: 'All Events',
   selectedDate: null,
   searchQuery: '',
@@ -150,9 +150,11 @@ export const useEventStore = create<EventState>((set, get) => ({
       };
     }
 
-    set((state) => ({
-      events: [newEvent, ...state.events.filter((e) => e.id !== newEvent.id)]
-    }));
+    set((state) => {
+      const updated = [newEvent, ...state.events.filter((e) => e.id !== newEvent.id)];
+      if (!isSupabaseConfigured) persist(updated);
+      return { events: updated };
+    });
     return newEvent;
   }
 }));

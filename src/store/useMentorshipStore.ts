@@ -25,7 +25,7 @@ interface MentorshipState {
 }
 
 export const useMentorshipStore = create<MentorshipState>((set) => ({
-  requests: createMockMentorshipRequests(),
+  requests: isSupabaseConfigured ? [] : createMockMentorshipRequests(),
 
   loadMentorshipRequests: async () => {
     if (!isSupabaseConfigured) return;

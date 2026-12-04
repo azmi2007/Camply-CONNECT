@@ -30,6 +30,7 @@ const AdminPlaceholder = lazy(() => import('./pages/Admin/AdminPlaceholder').the
 const VerificationDashboard = lazy(() => import('./pages/Admin/VerificationDashboard').then(({ VerificationDashboard }) => ({ default: VerificationDashboard })));
 const LecturerInvitationsPage = lazy(() => import('./pages/Admin/LecturerInvitationsPage').then(({ LecturerInvitationsPage }) => ({ default: LecturerInvitationsPage })));
 const AdminUsersPage = lazy(() => import('./pages/Admin/AdminUsersPage').then(({ AdminUsersPage }) => ({ default: AdminUsersPage })));
+const ClickUpWorkspacePage = lazy(() => import('./pages/Admin/ClickUpWorkspacePage').then(({ ClickUpWorkspacePage }) => ({ default: ClickUpWorkspacePage })));
 const AccountStatusPage = lazy(() => import('./pages/Auth/AccountAccessPages').then(({ AccountStatusPage }) => ({ default: AccountStatusPage })));
 const RoleSelectionPage = lazy(() => import('./pages/Auth/AccountAccessPages').then(({ RoleSelectionPage }) => ({ default: RoleSelectionPage })));
 const VerificationStatusPage = lazy(() => import('./pages/Auth/AccountAccessPages').then(({ VerificationStatusPage }) => ({ default: VerificationStatusPage })));
@@ -43,155 +44,163 @@ export function App() {
       <DataBootstrap />
       <Suspense fallback={<RouteLoader />}>
         <Routes>
-        <Route element={<AppLayout />}>
-          {/* Public routes */}
-          <Route path="/" element={<HomePage />} />
-          <Route path="/community" element={<CommunityPage />} />
-          <Route path="/faculties" element={<FacultiesPage />} />
-          <Route path="/events" element={<EventsPage />} />
-          <Route path="/events/:id" element={<EventDetailPage />} />
-          <Route path="/calendar" element={<CalendarPage />} />
-          <Route path="/careers" element={<CareersPage />} />
-          <Route path="/alumni" element={<AlumniPage />} />
-          <Route path="/alumni/:id" element={<AlumniProfilePage />} />
-          <Route path="/profile/:id" element={<AlumniProfilePage />} />
-          <Route path="/mentorship" element={<MentorshipPage />} />
+          <Route element={<AppLayout />}>
+            {/* Public routes */}
+            <Route path="/" element={<HomePage />} />
+            <Route path="/community" element={<CommunityPage />} />
+            <Route path="/faculties" element={<FacultiesPage />} />
+            <Route path="/events" element={<EventsPage />} />
+            <Route path="/events/:id" element={<EventDetailPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/careers" element={<CareersPage />} />
+            <Route path="/alumni" element={<AlumniPage />} />
+            <Route path="/alumni/:id" element={<AlumniProfilePage />} />
+            <Route path="/profile/:id" element={<AlumniProfilePage />} />
+            <Route path="/mentorship" element={<MentorshipPage />} />
 
-          {/* Auth routes */}
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          {/* Kept as a compatibility URL; all roles use the same sign-in form. */}
-          <Route path="/admin-login" element={<Navigate to="/login" replace />} />
-          <Route path="/select-role" element={<ProtectedRoute><RoleSelectionPage /></ProtectedRoute>} />
-          <Route path="/verification-status" element={<ProtectedRoute><VerificationStatusPage /></ProtectedRoute>} />
-          <Route path="/account-status" element={<AccountStatusPage />} />
-          <Route path="/unauthorized" element={<UnauthorizedPage />} />
+            {/* Auth routes */}
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            {/* Kept as a compatibility URL; all roles use the same sign-in form. */}
+            <Route path="/admin-login" element={<Navigate to="/login" replace />} />
+            <Route path="/select-role" element={<ProtectedRoute><RoleSelectionPage /></ProtectedRoute>} />
+            <Route path="/verification-status" element={<ProtectedRoute><VerificationStatusPage /></ProtectedRoute>} />
+            <Route path="/account-status" element={<AccountStatusPage />} />
+            <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
-          {/* Dashboard redirect — sends authenticated users to their role dashboard */}
-          <Route path="/dashboard" element={<DashboardRedirect />} />
+            {/* Dashboard redirect — sends authenticated users to their role dashboard */}
+            <Route path="/dashboard" element={<DashboardRedirect />} />
 
-          {/* Role-specific dashboards */}
-          <Route
-            path="/dashboard/student"
-            element={
-              <ProtectedRoute allowedRoles={['STUDENT']}>
-                <StudentDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/dashboard/alumni"
-            element={
-              <ProtectedRoute allowedRoles={['ALUMNI']}>
-                <AlumniDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/dashboard/lecturer"
-            element={
-              <ProtectedRoute allowedRoles={['LECTURER']}>
-                <LecturerDashboard />
-              </ProtectedRoute>
-            }
-          />
+            {/* Role-specific dashboards */}
+            <Route
+              path="/dashboard/student"
+              element={
+                <ProtectedRoute allowedRoles={['STUDENT']}>
+                  <StudentDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/alumni"
+              element={
+                <ProtectedRoute allowedRoles={['ALUMNI']}>
+                  <AlumniDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/lecturer"
+              element={
+                <ProtectedRoute allowedRoles={['LECTURER']}>
+                  <LecturerDashboard />
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Admin routes */}
+            {/* Admin routes */}
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="admin.dashboard">
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/users"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="users.read">
+                  <AdminUsersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/events"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="content.moderate">
+                  <AdminPlaceholder section="Event Management" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/careers"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="content.moderate">
+                  <AdminPlaceholder section="Career Management" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/verification"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="verification.review">
+                  <VerificationDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/moderation"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="content.moderate">
+                  <AdminPlaceholder section="Moderation" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/analytics"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="analytics.read">
+                  <AdminPlaceholder section="Platform Analytics" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/settings"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="settings.manage">
+                  <AdminPlaceholder section="Admin Settings" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/invitations"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="admin.manage">
+                  <LecturerInvitationsPage />
+                </ProtectedRoute>
+              }
+            />
           <Route
-            path="/admin"
+            path="/admin/clickup"
             element={
               <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="admin.dashboard">
-                <AdminDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/users"
-            element={
-              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="users.read">
-                <AdminUsersPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/events"
-            element={
-              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="content.moderate">
-                <AdminPlaceholder section="Event Management" />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/careers"
-            element={
-              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="content.moderate">
-                <AdminPlaceholder section="Career Management" />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/verification"
-            element={
-              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="verification.review">
-                <VerificationDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/moderation"
-            element={
-              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="content.moderate">
-                <AdminPlaceholder section="Moderation" />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/analytics"
-            element={
-              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="analytics.read">
-                <AdminPlaceholder section="Platform Analytics" />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/settings"
-            element={
-              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="settings.manage">
-                <AdminPlaceholder section="Admin Settings" />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/invitations"
-            element={
-              <ProtectedRoute allowedRoles={['ADMIN']} requiredPermission="admin.manage">
-                <LecturerInvitationsPage />
+                <ClickUpWorkspacePage />
               </ProtectedRoute>
             }
           />
 
-          {/* Shared authenticated routes */}
-          <Route
-            path="/settings"
-            element={
-              <ProtectedRoute>
-                <SettingsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/announcements"
-            element={
-              <ProtectedRoute>
-                <AnnouncementsPage />
-              </ProtectedRoute>
-            }
-          />
+            {/* Shared authenticated routes */}
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/announcements"
+              element={
+                <ProtectedRoute>
+                  <AnnouncementsPage />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
         </Routes>
       </Suspense>
     </BrowserRouter>
