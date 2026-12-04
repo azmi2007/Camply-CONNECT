@@ -847,38 +847,48 @@ BEGIN
       updated_at = now()
   WHERE id = auth.uid();
 
-  IF requested_role = 'STUDENT' AND identity_updates <> '{}'::jsonb THEN
+  IF requested_role = 'STUDENT' AND (
+    identity_updates <> '{}'::jsonb OR profile_updates ?| ARRAY['faculty', 'major']
+  ) THEN
     UPDATE public.student_profiles
-    SET student_id = COALESCE(identity_updates ->> 'student_id', student_id),
+    SET student_id = CASE WHEN identity_updates ? 'student_id' THEN identity_updates ->> 'student_id' ELSE student_id END,
         enrollment_year = COALESCE(NULLIF(identity_updates ->> 'enrollment_year', '')::INTEGER, enrollment_year),
         expected_graduation_year = COALESCE(NULLIF(identity_updates ->> 'expected_graduation_year', '')::INTEGER, expected_graduation_year),
-        faculty = COALESCE(profile_updates ->> 'faculty', faculty),
-        department = COALESCE(profile_updates ->> 'major', department),
+        faculty = CASE WHEN profile_updates ? 'faculty' THEN profile_updates ->> 'faculty' ELSE faculty END,
+        department = CASE WHEN profile_updates ? 'major' THEN profile_updates ->> 'major' ELSE department END,
         updated_at = now()
     WHERE user_id = auth.uid();
-    IF NOT FOUND THEN
+    IF NOT FOUND AND identity_updates <> '{}'::jsonb THEN
       RAISE EXCEPTION 'Student profile not found';
     END IF;
-  ELSIF requested_role = 'ALUMNI' AND identity_updates <> '{}'::jsonb THEN
+  ELSIF requested_role = 'ALUMNI' AND (
+    identity_updates <> '{}'::jsonb OR profile_updates ?| ARRAY['faculty', 'major']
+  ) THEN
     UPDATE public.alumni_profiles
-    SET alumni_id = COALESCE(identity_updates ->> 'alumni_id', alumni_id),
-        nim = COALESCE(identity_updates ->> 'nim', nim),
+    SET alumni_id = CASE WHEN identity_updates ? 'alumni_id' THEN identity_updates ->> 'alumni_id' ELSE alumni_id END,
+        nim = CASE WHEN identity_updates ? 'nim' THEN identity_updates ->> 'nim' ELSE nim END,
         graduation_year = COALESCE(NULLIF(identity_updates ->> 'graduation_year', '')::INTEGER, graduation_year),
-        faculty = COALESCE(profile_updates ->> 'faculty', faculty),
-        department = COALESCE(profile_updates ->> 'major', department),
+        faculty = CASE WHEN profile_updates ? 'faculty' THEN profile_updates ->> 'faculty' ELSE faculty END,
+        department = CASE WHEN profile_updates ? 'major' THEN profile_updates ->> 'major' ELSE department END,
         updated_at = now()
     WHERE user_id = auth.uid();
-    IF NOT FOUND THEN
+    IF NOT FOUND AND identity_updates <> '{}'::jsonb THEN
       RAISE EXCEPTION 'Alumni profile not found';
     END IF;
-  ELSIF requested_role = 'LECTURER' AND identity_updates <> '{}'::jsonb THEN
+  ELSIF requested_role = 'LECTURER' AND (
+    identity_updates <> '{}'::jsonb OR profile_updates ?| ARRAY['faculty', 'department', 'major']
+  ) THEN
     UPDATE public.lecturer_profiles
-    SET lecturer_id = COALESCE(identity_updates ->> 'lecturer_id', lecturer_id),
-        faculty = COALESCE(profile_updates ->> 'faculty', faculty),
-        department = COALESCE(profile_updates ->> 'department', department),
+    SET lecturer_id = CASE WHEN identity_updates ? 'lecturer_id' THEN identity_updates ->> 'lecturer_id' ELSE lecturer_id END,
+        faculty = CASE WHEN profile_updates ? 'faculty' THEN profile_updates ->> 'faculty' ELSE faculty END,
+        department = CASE
+          WHEN profile_updates ? 'department' THEN profile_updates ->> 'department'
+          WHEN profile_updates ? 'major' THEN profile_updates ->> 'major'
+          ELSE department
+        END,
         updated_at = now()
     WHERE user_id = auth.uid();
-    IF NOT FOUND THEN
+    IF NOT FOUND AND identity_updates <> '{}'::jsonb THEN
       RAISE EXCEPTION 'Lecturer profile not found';
     END IF;
   END IF;
@@ -1767,6 +1777,9 @@ CREATE POLICY connection_requests_insert_sender ON public.connection_requests
 
 -- 4. Follows and messages were missing from the hardened policy set.
 ALTER TABLE public.follows ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Follows are viewable by everyone" ON public.follows;
+DROP POLICY IF EXISTS "Users can follow other members" ON public.follows;
+DROP POLICY IF EXISTS "Users can unfollow other members" ON public.follows;
 DROP POLICY IF EXISTS follows_read_authenticated ON public.follows;
 CREATE POLICY follows_read_authenticated ON public.follows
   FOR SELECT TO anon, authenticated USING (true);
@@ -1783,6 +1796,9 @@ GRANT SELECT ON public.follows TO anon, authenticated;
 GRANT INSERT, DELETE ON public.follows TO authenticated;
 
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Messages are visible to participants" ON public.messages;
+DROP POLICY IF EXISTS "Members can send messages" ON public.messages;
+DROP POLICY IF EXISTS "Recipients can mark messages as read" ON public.messages;
 DROP POLICY IF EXISTS messages_read_participant ON public.messages;
 CREATE POLICY messages_read_participant ON public.messages
   FOR SELECT TO authenticated

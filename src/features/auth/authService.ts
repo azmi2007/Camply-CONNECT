@@ -229,14 +229,6 @@ async function loadAuthContext(user: User): Promise<AuthResult> {
     };
   }
 
-  if (!roles.some((assignment) => assignment.verification_status === 'APPROVED')) {
-    return {
-      success: false,
-      error:
-        'Your account is waiting for administrator verification. You can sign in after your role has been approved.'
-    };
-  }
-
   const accountStatus: AccountStatus =
     profileRow.account_status === 'SUSPENDED' || profileRow.account_status === 'DISABLED'
       ? profileRow.account_status
@@ -474,17 +466,26 @@ export const authService = {
       };
     }
 
-    const hadSession = Boolean(data.session);
-    if (hadSession) {
+    if (data.session) {
+      const contextResult = await loadAuthContext(data.user);
+      if (contextResult.success && contextResult.context) {
+        return {
+          success: true,
+          context: contextResult.context,
+          requiresEmailConfirmation: false,
+          message:
+            'Account created. Your role request is pending administrator verification.'
+        };
+      }
       await supabase.auth.signOut().catch(() => undefined);
     }
 
     return {
       success: true,
-      requiresEmailConfirmation: false,
-      message: hadSession
-        ? 'Account created. Wait for an administrator to verify your account before signing in.'
-        : 'Account created. Confirm your email if required, then wait for an administrator to verify your account before signing in.'
+      requiresEmailConfirmation: !data.session,
+      message: data.session
+        ? 'Account created. Sign in to check your verification status.'
+        : 'Account created. Confirm your email address first, then sign in to track your verification status.'
     };
   },
 

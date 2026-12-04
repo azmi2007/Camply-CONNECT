@@ -91,8 +91,10 @@ Camply-CONNECT/
 │   └── main.tsx                    # Entrypoint (ThemeProvider + AuthProvider)
 ├── supabase/
 │   ├── migrations/
+│   │   ├── 20261113000000_create_camply_schema.sql
+│   │   │   # Base campus schema (tables, enums, indexes, triggers, baseline RLS)
 │   │   └── 20261201000000_refine_auth_roles_and_permissions.sql
-│   │       # Consolidated schema, RBAC, RLS, RPCs, and avatar Storage policies
+│   │       # RBAC tables, hardened RLS, SECURITY DEFINER RPCs, realtime, and avatar Storage policies
 │   ├── functions/
 │   │   ├── login-with-identifier/  # Rate-limited institutional ID login Edge Function
 │   │   ├── admin-delete-user/      # Super-admin permanent account deletion Edge Function
@@ -154,10 +156,9 @@ All accounts sign in through the unified `/login` page (`/admin-login` redirects
 ## 6. Supabase Setup
 
 1. Create a project at [supabase.com](https://supabase.com) and open the **SQL Editor** (or use Supabase CLI).
-2. Run the consolidated migration:
-   1. `supabase/migrations/20261201000000_refine_auth_roles_and_permissions.sql`
-   
-   This single migration creates the schema, RBAC/RLS policies, `SECURITY DEFINER` RPCs, the public `avatars` Storage bucket, and its access policies.
+2. Run both migrations in order:
+   1. `supabase/migrations/20261113000000_create_camply_schema.sql` (base tables, enums, indexes, and triggers)
+   2. `supabase/migrations/20261201000000_refine_auth_roles_and_permissions.sql` (RBAC, hardened RLS policies, `SECURITY DEFINER` RPCs, realtime publication, and the public `avatars` Storage bucket)
 3. (Optional for development/demo) Run `supabase/seed.sql` to populate universities, faculties, departments, companies, verified demo accounts (including the seeded super-admin), events, and job vacancies.
 4. Deploy the Edge Functions and configure their server-only secrets:
    - Functions:

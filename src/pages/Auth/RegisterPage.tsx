@@ -249,10 +249,10 @@ export const RegisterPage: React.FC = () => {
           {step === 1 && (
             <div className="flex flex-col gap-6">
               <div>
-                <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
+                <h2 className="text-2xl font-extrabold text-[#111111] dark:text-white tracking-tight">
                   Choose Your Account Type
                 </h2>
-                <p className="text-xs sm:text-sm text-neutral-500 mt-1">
+                <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1">
                   Select your campus role. Admin accounts are managed by university administrators.
                 </p>
               </div>
@@ -265,24 +265,24 @@ export const RegisterPage: React.FC = () => {
                   onClick={() => setRole('STUDENT')}
                   className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
                     role === 'STUDENT'
-                      ? 'border-[#111111] bg-neutral-50/80 shadow-xs ring-1 ring-[#111111]'
-                      : 'border-neutral-200 hover:border-neutral-300'
+                      ? 'border-[#111111] dark:border-[#8B7CFF] bg-neutral-50/80 dark:bg-[#20232B] shadow-xs ring-1 ring-[#111111] dark:ring-[#8B7CFF]'
+                      : 'border-neutral-200 dark:border-[#2C2F38] hover:border-neutral-300 dark:hover:border-[#3E4252]'
                   }`}
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                       <GraduationCap className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm text-neutral-900">Student</h4>
+                        <h4 className="font-bold text-sm text-neutral-900 dark:text-white">Student</h4>
                         <RoleBadge role="STUDENT" size="sm" showDot={false} />
                       </div>
-                      <p className="text-xs text-neutral-500">Currently enrolled undergraduate or postgraduate.</p>
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">Currently enrolled undergraduate or postgraduate.</p>
                     </div>
                   </div>
                   <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${
-                    role === 'STUDENT' ? 'border-[#111111] bg-[#111111] text-white' : 'border-neutral-300'
+                    role === 'STUDENT' ? 'border-[#111111] dark:border-[#8B7CFF] bg-[#111111] dark:bg-[#8B7CFF] text-white dark:text-[#101114]' : 'border-neutral-300 dark:border-[#3E4252]'
                   }`}>
                     {role === 'STUDENT' && <Check className="w-3 h-3" />}
                   </div>
@@ -295,24 +295,24 @@ export const RegisterPage: React.FC = () => {
                   onClick={() => setRole('ALUMNI')}
                   className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
                     role === 'ALUMNI'
-                      ? 'border-[#111111] bg-neutral-50/80 shadow-xs ring-1 ring-[#111111]'
-                      : 'border-neutral-200 hover:border-neutral-300'
+                      ? 'border-[#111111] dark:border-[#8B7CFF] bg-neutral-50/80 dark:bg-[#20232B] shadow-xs ring-1 ring-[#111111] dark:ring-[#8B7CFF]'
+                      : 'border-neutral-200 dark:border-[#2C2F38] hover:border-neutral-300 dark:hover:border-[#3E4252]'
                   }`}
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-purple-50 text-[#7865F5] flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-[#7865F5] dark:text-[#A99BFF] flex items-center justify-center">
                       <Briefcase className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm text-neutral-900">Alumni</h4>
+                        <h4 className="font-bold text-sm text-neutral-900 dark:text-white">Alumni</h4>
                         <RoleBadge role="ALUMNI" size="sm" showDot={false} />
                       </div>
-                      <p className="text-xs text-neutral-500">Graduated alumnus working in industry or research.</p>
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">Graduated alumnus working in industry or research.</p>
                     </div>
                   </div>
                   <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${
-                    role === 'ALUMNI' ? 'border-[#111111] bg-[#111111] text-white' : 'border-neutral-300'
+                    role === 'ALUMNI' ? 'border-[#111111] dark:border-[#8B7CFF] bg-[#111111] dark:bg-[#8B7CFF] text-white dark:text-[#101114]' : 'border-neutral-300 dark:border-[#3E4252]'
                   }`}>
                     {role === 'ALUMNI' && <Check className="w-3 h-3" />}
                   </div>
@@ -326,24 +326,24 @@ export const RegisterPage: React.FC = () => {
                     onClick={() => setRole('LECTURER')}
                     className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
                       role === 'LECTURER'
-                        ? 'border-[#111111] bg-neutral-50/80 shadow-xs ring-1 ring-[#111111]'
-                        : 'border-neutral-200 hover:border-neutral-300'
+                        ? 'border-[#111111] dark:border-[#8B7CFF] bg-neutral-50/80 dark:bg-[#20232B] shadow-xs ring-1 ring-[#111111] dark:ring-[#8B7CFF]'
+                        : 'border-neutral-200 dark:border-[#2C2F38] hover:border-neutral-300 dark:hover:border-[#3E4252]'
                     }`}
                   >
                     <div className="flex items-center gap-3.5">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-[#16A36A] dark:text-emerald-400 flex items-center justify-center">
                         <BookOpen className="w-5 h-5" />
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h4 className="font-bold text-sm text-neutral-900">Lecturer / Faculty</h4>
+                          <h4 className="font-bold text-sm text-neutral-900 dark:text-white">Lecturer / Faculty</h4>
                           <RoleBadge role="LECTURER" size="sm" showDot={false} />
                         </div>
-                        <p className="text-xs text-neutral-500">Registration by institutional invitation.</p>
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400">Registration by institutional invitation.</p>
                       </div>
                     </div>
                     <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${
-                      role === 'LECTURER' ? 'border-[#111111] bg-[#111111] text-white' : 'border-neutral-300'
+                      role === 'LECTURER' ? 'border-[#111111] dark:border-[#8B7CFF] bg-[#111111] dark:bg-[#8B7CFF] text-white dark:text-[#101114]' : 'border-neutral-300 dark:border-[#3E4252]'
                     }`}>
                       {role === 'LECTURER' && <Check className="w-3 h-3" />}
                     </div>
@@ -351,7 +351,7 @@ export const RegisterPage: React.FC = () => {
                 )}
               </div>
 
-              {submitError && <p role="alert" className="text-xs text-rose-700">{submitError}</p>}
+              {submitError && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{submitError}</p>}
 
               <Button variant="primary" size="lg" onClick={handleNext} className="w-full">
                 Continue to Personal Info
@@ -363,16 +363,16 @@ export const RegisterPage: React.FC = () => {
           {step === 2 && (
             <div className="flex flex-col gap-4">
               <div>
-                <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
+                <h2 className="text-2xl font-extrabold text-[#111111] dark:text-white tracking-tight">
                   Personal Information
                 </h2>
-                <p className="text-xs sm:text-sm text-neutral-500 mt-1">
+                <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1">
                   Enter your official name and role email address.
                 </p>
               </div>
 
               <div>
-                <label htmlFor="register-full-name" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                <label htmlFor="register-full-name" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Full Name *
                 </label>
                 <input
@@ -382,12 +382,12 @@ export const RegisterPage: React.FC = () => {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="e.g. Jordan Hayes"
-                  className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                  className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#7865F5]"
                 />
               </div>
 
               <div>
-                <label htmlFor="register-email" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                <label htmlFor="register-email" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                   University / Professional Email *
                 </label>
                 <input
@@ -397,9 +397,9 @@ export const RegisterPage: React.FC = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="jordan@university.edu"
-                  className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                  className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#7865F5]"
                 />
-                <p className="mt-1.5 text-[11px] text-neutral-500">
+                <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
                   Use your institutional or professional email address. Role access is verified by an administrator.
                 </p>
               </div>
@@ -466,18 +466,18 @@ export const RegisterPage: React.FC = () => {
           {step === 3 && (
             <div className="flex flex-col gap-4">
               <div>
-                <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
+                <h2 className="text-2xl font-extrabold text-[#111111] dark:text-white tracking-tight">
                   {role === 'STUDENT' && 'Academic Information'}
                   {role === 'ALUMNI' && 'Career & Graduation Info'}
                   {role === 'LECTURER' && 'Faculty & Department Info'}
                 </h2>
-                <p className="text-xs sm:text-sm text-neutral-500 mt-1">
+                <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1">
                   Fill in your role-specific verification details.
                 </p>
               </div>
 
               <div>
-                <label htmlFor="register-university" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                <label htmlFor="register-university" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                   University Name *
                 </label>
                 <input
@@ -486,13 +486,13 @@ export const RegisterPage: React.FC = () => {
                   required
                   value={university}
                   onChange={(e) => setUniversity(e.target.value)}
-                  className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                  className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white focus:outline-none focus:border-[#7865F5]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="register-faculty" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  <label htmlFor="register-faculty" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                     Faculty *
                   </label>
                   <input
@@ -501,11 +501,11 @@ export const RegisterPage: React.FC = () => {
                     required
                     value={faculty}
                     onChange={(e) => setFaculty(e.target.value)}
-                    className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                    className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white focus:outline-none focus:border-[#7865F5]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="register-major" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  <label htmlFor="register-major" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                     {role === 'LECTURER' ? 'Department *' : 'Major *'}
                   </label>
                   <input
@@ -516,7 +516,7 @@ export const RegisterPage: React.FC = () => {
                     onChange={(e) =>
                       role === 'LECTURER' ? setDepartment(e.target.value) : setMajor(e.target.value)
                     }
-                    className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                    className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white focus:outline-none focus:border-[#7865F5]"
                   />
                 </div>
               </div>
@@ -525,7 +525,7 @@ export const RegisterPage: React.FC = () => {
               {role === 'STUDENT' && (
                 <>
                   <div>
-                    <label htmlFor="register-student-id" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                    <label htmlFor="register-student-id" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                       Student ID (NPM / NIM)
                     </label>
                     <input
@@ -534,12 +534,12 @@ export const RegisterPage: React.FC = () => {
                       required
                       value={studentId}
                       onChange={(e) => setStudentId(e.target.value)}
-                      className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                      className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white focus:outline-none focus:border-[#7865F5]"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="register-enrollment-year" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                      <label htmlFor="register-enrollment-year" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                         Enrollment Year
                       </label>
                       <input
@@ -547,11 +547,11 @@ export const RegisterPage: React.FC = () => {
                         type="number"
                         value={enrollmentYear}
                         onChange={(e) => setEnrollmentYear(e.target.value)}
-                        className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                        className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white focus:outline-none focus:border-[#7865F5]"
                       />
                     </div>
                     <div>
-                      <label htmlFor="register-graduation-estimate" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                      <label htmlFor="register-graduation-estimate" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                         Expected Graduation
                       </label>
                       <input
@@ -559,7 +559,7 @@ export const RegisterPage: React.FC = () => {
                         type="number"
                         value={expectedGraduationYear}
                         onChange={(e) => setExpectedGraduationYear(e.target.value)}
-                        className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                        className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white focus:outline-none focus:border-[#7865F5]"
                       />
                     </div>
                   </div>
@@ -570,7 +570,7 @@ export const RegisterPage: React.FC = () => {
               {role === 'ALUMNI' && (
                 <>
                   <div>
-                    <label htmlFor="register-alumni-id" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                    <label htmlFor="register-alumni-id" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                       Alumni ID or NIM *
                     </label>
                     <input
@@ -579,11 +579,11 @@ export const RegisterPage: React.FC = () => {
                       required
                       value={alumniId}
                       onChange={(e) => setAlumniId(e.target.value)}
-                      className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                      className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white focus:outline-none focus:border-[#7865F5]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="register-graduation-year" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                    <label htmlFor="register-graduation-year" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                       Graduation Year *
                     </label>
                     <input
@@ -592,12 +592,12 @@ export const RegisterPage: React.FC = () => {
                       required
                       value={graduationYear}
                       onChange={(e) => setGraduationYear(e.target.value)}
-                      className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                      className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white focus:outline-none focus:border-[#7865F5]"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="register-company" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                      <label htmlFor="register-company" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                         Current Company
                       </label>
                       <input
@@ -605,11 +605,11 @@ export const RegisterPage: React.FC = () => {
                         type="text"
                         value={currentCompany}
                         onChange={(e) => setCurrentCompany(e.target.value)}
-                        className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                        className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white focus:outline-none focus:border-[#7865F5]"
                       />
                     </div>
                     <div>
-                      <label htmlFor="register-position" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                      <label htmlFor="register-position" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                         Professional Position
                       </label>
                       <input
@@ -617,7 +617,7 @@ export const RegisterPage: React.FC = () => {
                         type="text"
                         value={currentPosition}
                         onChange={(e) => setCurrentPosition(e.target.value)}
-                        className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                        className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white focus:outline-none focus:border-[#7865F5]"
                       />
                     </div>
                   </div>
@@ -627,7 +627,7 @@ export const RegisterPage: React.FC = () => {
               {/* Lecturer specific fields */}
               {role === 'LECTURER' && (
                 <div>
-                  <label htmlFor="register-lecturer-id" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  <label htmlFor="register-lecturer-id" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                     Faculty / Lecturer ID (NIDN)
                   </label>
                   <input
@@ -636,7 +636,7 @@ export const RegisterPage: React.FC = () => {
                     required
                     value={lecturerId}
                     onChange={(e) => setLecturerId(e.target.value)}
-                    className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 focus:outline-none focus:border-[#7865F5]"
+                    className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] text-[#111111] dark:text-white focus:outline-none focus:border-[#7865F5]"
                   />
                 </div>
               )}
@@ -661,13 +661,13 @@ export const RegisterPage: React.FC = () => {
           {/* STEP 4: SUCCESS CONFIRMATION */}
           {step === 4 && (
             <div className="text-center py-6 flex flex-col items-center">
-              <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
+              <div className="w-16 h-16 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
                 <Check className="w-8 h-8" />
               </div>
-              <h2 className="text-2xl font-extrabold text-[#111111] tracking-tight">
+              <h2 className="text-2xl font-extrabold text-[#111111] dark:text-white tracking-tight">
                 Registration Submitted
               </h2>
-              <p className="text-xs sm:text-sm text-neutral-500 mt-2 max-w-xs mb-6">
+              <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-2 max-w-xs mb-6">
                 {registrationMessage}
                 {hasAuthenticatedSession &&
                   ' Your role is pending institutional verification, so restricted features remain unavailable until approved.'}
@@ -686,9 +686,9 @@ export const RegisterPage: React.FC = () => {
 
           {/* Bottom Link */}
           {step < 4 && (
-            <p className="text-center text-xs text-neutral-500 mt-6">
+            <p className="text-center text-xs text-neutral-500 dark:text-neutral-400 mt-6">
               Already have an account?{' '}
-              <Link to="/login" className="text-neutral-900 font-bold hover:underline">
+              <Link to="/login" className="text-neutral-900 dark:text-white font-bold hover:underline">
                 Sign in instead
               </Link>
             </p>

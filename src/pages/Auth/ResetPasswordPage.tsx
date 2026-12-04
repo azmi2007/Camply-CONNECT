@@ -4,6 +4,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-
 import { Button } from '../../components/ui/Button';
 import { authService } from '../../features/auth/authService';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase/client';
+import { useAuthStore } from '../../store/useAuthStore';
 
 export const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
@@ -103,6 +104,7 @@ export const ResetPasswordPage: React.FC = () => {
         setError(result.error || 'Unable to update your password.');
         return;
       }
+      await useAuthStore.getState().logout();
       setIsComplete(true);
     } finally {
       setIsSaving(false);

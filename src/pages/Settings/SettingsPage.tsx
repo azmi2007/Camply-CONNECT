@@ -1,7 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, ImagePlus, Plus, Settings, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  Lock,
+  Plus,
+  Settings,
+  X
+} from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { UserAvatar } from '../../components/ui/UserAvatar';
+import { authService } from '../../features/auth/authService';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useCommunityStore } from '../../store/useCommunityStore';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
@@ -46,6 +57,13 @@ export const SettingsPage: React.FC = () => {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordNotice, setPasswordNotice] = useState<string | null>(null);
   const roleAssignment = roleAssignments.find((assignment) => assignment.role === user?.role);
   const roleStatus = roleAssignment?.verification_status || user?.role_verification_status;
   const canEditInstitutionalId =
@@ -206,6 +224,43 @@ export const SettingsPage: React.FC = () => {
       setError(saveError instanceof Error ? saveError.message : 'Unable to save profile changes.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setPasswordError(null);
+    setPasswordNotice(null);
+
+    if (!isSupabaseConfigured) {
+      setPasswordError('Password changes require a configured Supabase project.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPasswordError('Use at least 8 characters for your new password.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError('Both password fields must match.');
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      const result = await authService.updatePassword(newPassword);
+      if (!result.success) {
+        setPasswordError(result.error || 'Unable to update your password.');
+        return;
+      }
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPasswordNotice('Password updated successfully.');
+    } catch (updateError) {
+      setPasswordError(
+        updateError instanceof Error ? updateError.message : 'Unable to update your password.'
+      );
+    } finally {
+      setIsUpdatingPassword(false);
     }
   };
 
@@ -652,13 +707,97 @@ export const SettingsPage: React.FC = () => {
           </Button>
         </form>
 
-        <div className="mt-8 border-t border-neutral-100 dark:border-[#2C2F38] pt-5">
-          <h2 className="font-bold text-sm text-neutral-900 dark:text-neutral-100 mb-1">
-            Security &amp; preferences
-          </h2>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Password recovery is available from the sign-in page. Notification preferences are not configured yet.
+        <div className="mt-8 border-t border-neutral-100 dark:border-[#2C2F38] pt-6">
+          <div className="flex items-center gap-2 mb-1">
+            <Lock aria-hidden="true" className="h-4 w-4 text-[#7865F5]" />
+            <h2 className="font-bold text-sm text-neutral-900 dark:text-neutral-100">
+              Change password
+            </h2>
+          </div>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-4">
+            Update your account password directly while signed in. Use at least 8 characters.
           </p>
+
+          <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4 max-w-xl">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="settings-new-password"
+                  className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5"
+                >
+                  New password
+                </label>
+                <div className="relative">
+                  <input
+                    id="settings-new-password"
+                    type={showNewPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    placeholder="At least 8 characters"
+                    className="w-full rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] dark:text-white pl-3.5 pr-10 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7865F5]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((visible) => !visible)}
+                    aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showNewPassword}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-neutral-500 transition-colors hover:text-[#7865F5] dark:hover:text-[#A99BFF]"
+                  >
+                    {showNewPassword ? (
+                      <EyeOff aria-hidden="true" className="h-4 w-4" />
+                    ) : (
+                      <Eye aria-hidden="true" className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="settings-confirm-password"
+                  className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5"
+                >
+                  Confirm new password
+                </label>
+                <input
+                  id="settings-confirm-password"
+                  type={showNewPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  value={confirmNewPassword}
+                  onChange={(event) => setConfirmNewPassword(event.target.value)}
+                  placeholder="Repeat new password"
+                  className="w-full rounded-xl border border-neutral-200 dark:border-[#2C2F38] bg-white dark:bg-[#20232B] dark:text-white px-3.5 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7865F5]"
+                />
+              </div>
+            </div>
+
+            {passwordError && (
+              <p role="alert" className="flex items-center gap-2 text-xs text-rose-700 dark:text-rose-300">
+                <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+                <span>{passwordError}</span>
+              </p>
+            )}
+            {passwordNotice && (
+              <p role="status" className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                <span>{passwordNotice}</span>
+              </p>
+            )}
+
+            <Button
+              type="submit"
+              variant="secondary"
+              isLoading={isUpdatingPassword}
+              className="self-start"
+            >
+              Update password
+            </Button>
+          </form>
         </div>
       </section>
     </main>
