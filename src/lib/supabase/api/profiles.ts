@@ -5,6 +5,10 @@ import { db, rowsOrThrow } from './client';
 
 type EditableField = keyof Profile & keyof ProfileInsert;
 
+/** Admin accounts stay out of every member-facing directory and network view. */
+export const isPublicMemberProfile = (profile: Pick<Profile, 'role'>): boolean =>
+  profile.role !== 'ADMIN';
+
 const EDITABLE_PROFILE_FIELDS: EditableField[] = [
   'full_name',
   'avatar_url',
@@ -60,6 +64,11 @@ const rowsOrEmpty = <T>(result: { data: T[] | null; error: { message: string } |
   throw new Error(result.error.message);
 };
 
+export const fetchAdminProfileIds = async (): Promise<Set<string>> => {
+  const result = await db().from('profiles').select('id, role').eq('role', 'ADMIN');
+  return new Set(rowsOrEmpty(result, 'administrator profiles').map((row) => row.id));
+};
+
 type ConnectionRow = { user_id: string | null; connected_user_id: string | null };
 type FollowRow = { follower_id: string | null; following_id: string | null };
 
@@ -89,7 +98,7 @@ export const fetchProfiles = async (currentProfileId?: string): Promise<Profile[
     db().from('follows').select('follower_id, following_id')
   ]);
 
-  const profiles = rowsOrThrow(profileRows).map(toProfile);
+  const profiles = rowsOrThrow(profileRows).map(toProfile).filter(isPublicMemberProfile);
   const connections = rowsOrEmpty(connectionRows, 'connections');
   const follows = rowsOrEmpty(followRows, 'follows');
 
@@ -113,9 +122,11 @@ export const fetchProfileById = async (
 
   const connections = rowsOrEmpty(connectionRows, 'connections');
   const follows = rowsOrEmpty(followRows, 'follows');
+  const profile = toProfile(profileResult.data);
+  if (!isPublicMemberProfile(profile)) return null;
 
   return withConnectionStats(
-    toProfile(profileResult.data),
+    profile,
     connections,
     follows,
     currentProfileId
@@ -132,29 +143,37 @@ export interface ProfileNetwork {
 }
 
 export const fetchProfileConnections = async (profileId: string): Promise<string[]> => {
-  const { data, error } = await db().rpc('get_profile_connections', {
-    target_profile_id: profileId
-  });
+  const [{ data, error }, adminIds] = await Promise.all([
+    db().rpc('get_profile_connections', {
+      target_profile_id: profileId
+    }),
+    fetchAdminProfileIds()
+  ]);
   if (error) throw new Error(error.message);
 
   return Array.from(
     new Set(
       (data ?? []).flatMap((row) =>
-        row.related_profile_id ? [row.related_profile_id] : []
+        row.related_profile_id && !adminIds.has(row.related_profile_id)
+          ? [row.related_profile_id]
+          : []
       )
     )
   );
 };
 
 export const fetchProfileNetwork = async (profileId: string): Promise<ProfileNetwork> => {
-  const { data, error } = await db().rpc('get_profile_network', {
-    target_profile_id: profileId
-  });
+  const [{ data, error }, adminIds] = await Promise.all([
+    db().rpc('get_profile_network', {
+      target_profile_id: profileId
+    }),
+    fetchAdminProfileIds()
+  ]);
   if (error) throw new Error(error.message);
 
   const network: ProfileNetwork = { connections: [], following: [], followers: [], mutual: [] };
   for (const row of data ?? []) {
-    if (!row.related_profile_id) continue;
+    if (!row.related_profile_id || adminIds.has(row.related_profile_id)) continue;
     switch (row.relation as ProfileNetworkRelation) {
       case 'CONNECTION':
         network.connections.push(row.related_profile_id);

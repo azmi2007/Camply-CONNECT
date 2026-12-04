@@ -1,6 +1,7 @@
 import { MentorshipRequest, MentorshipStatus } from '../../../types';
 import { toMentorshipRequest, toProfile } from '../mappers';
 import { db, rowsOrThrow } from './client';
+import { isPublicMemberProfile } from './profiles';
 
 export interface MentorshipInput {
   mentorId: string;
@@ -16,7 +17,12 @@ export const fetchMentorshipRequests = async (): Promise<MentorshipRequest[]> =>
     db().from('profiles').select('*')
   ]);
 
-  const profiles = new Map(rowsOrThrow(profileRows).map((row) => [row.id, toProfile(row)]));
+  const profiles = new Map(
+    rowsOrThrow(profileRows)
+      .map(toProfile)
+      .filter(isPublicMemberProfile)
+      .map((row) => [row.id, row])
+  );
 
   return rowsOrThrow(requestRows).map((row) =>
     toMentorshipRequest(

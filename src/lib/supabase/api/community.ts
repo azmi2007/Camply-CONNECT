@@ -1,5 +1,5 @@
 import { FacultyInfo, NotificationItem, Profile } from '../../../types';
-import { fetchProfiles } from './profiles';
+import { fetchAdminProfileIds, fetchProfiles } from './profiles';
 import { toConnectionRequest, toFaculty, toNotification } from '../mappers';
 import { db, rowsOrThrow } from './client';
 
@@ -87,11 +87,12 @@ export const fetchCommunity = async (currentProfileId?: string): Promise<Communi
     throw new Error(result.error.message);
   };
 
-  const [connectionRows, requestRows, followRows, faculties] = await Promise.all([
+  const [connectionRows, requestRows, followRows, faculties, adminIds] = await Promise.all([
     db().from('connections').select('user_id, connected_user_id'),
     db().from('connection_requests').select('*'),
     db().from('follows').select('follower_id, following_id'),
-    fetchFaculties()
+    fetchFaculties(),
+    fetchAdminProfileIds()
   ]);
 
   const members = await fetchProfiles(currentProfileId);
@@ -121,12 +122,21 @@ export const fetchCommunity = async (currentProfileId?: string): Promise<Communi
   return {
     members,
     faculties,
-    connectedIds: connectedIdsOf(currentProfileId, connections),
+    connectedIds: connectedIdsOf(currentProfileId, connections).filter(
+      (id) => !adminIds.has(id)
+    ),
     sentRequestIds: requests
       .filter((row) => row.sender_id === currentProfileId && row.status === 'PENDING')
-      .flatMap((row) => (row.receiver_id ? [row.receiver_id] : [])),
+      .flatMap((row) =>
+        row.receiver_id && !adminIds.has(row.receiver_id) ? [row.receiver_id] : []
+      ),
     followingIds: follows
-      .filter((row) => row.follower_id === currentProfileId && row.following_id)
+      .filter(
+        (row) =>
+          row.follower_id === currentProfileId &&
+          row.following_id &&
+          !adminIds.has(row.following_id)
+      )
       .flatMap((row) => [row.following_id as string]),
     messages: rowsOrEmpty(messageRows, 'messages').map((row) => ({
       id: row.id,
@@ -136,7 +146,13 @@ export const fetchCommunity = async (currentProfileId?: string): Promise<Communi
     })),
     notifications: rowsOrEmpty(notificationRows, 'notifications').map(toNotification),
     incomingRequests: requests
-      .filter((row) => row.receiver_id === currentProfileId && row.status === 'PENDING')
+      .filter(
+        (row) =>
+          row.receiver_id === currentProfileId &&
+          row.status === 'PENDING' &&
+          Boolean(row.sender_id) &&
+          !adminIds.has(row.sender_id as string)
+      )
       .map((row) =>
         toConnectionRequest(
           row,

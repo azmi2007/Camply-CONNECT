@@ -1,6 +1,7 @@
 import { CreateJobInput, JobVacancy } from '../../../types';
 import { toCompany, toJob, toProfile } from '../mappers';
 import { db, rowsOrThrow } from './client';
+import { isPublicMemberProfile } from './profiles';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -12,7 +13,12 @@ export const fetchJobs = async (currentProfileId?: string): Promise<JobVacancy[]
   ]);
 
   const companies = new Map(rowsOrThrow(companyRows).map((row) => [row.id, toCompany(row)]));
-  const profiles = new Map(rowsOrThrow(profileRows).map((row) => [row.id, toProfile(row)]));
+  const profiles = new Map(
+    rowsOrThrow(profileRows)
+      .map(toProfile)
+      .filter(isPublicMemberProfile)
+      .map((row) => [row.id, row])
+  );
   const savedJobIds = new Set<string>();
   const appliedJobIds = new Set<string>();
 
